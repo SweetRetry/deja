@@ -23,7 +23,7 @@ export function humanError(problem: unknown): string {
 
 /** What each Gemini failure means for the user, and what happens next. */
 export const MODEL_FAILURE_TEXT: Record<ModelFailure, string> = {
-  badKey: "Gemini 不接受这个 API key，请在设置中换一个。",
+  badKey: "Gemini 不接受这个 API key，请换一个。",
   region: "当前网络所在地区无法使用 Gemini API，换个网络后自动继续。",
   quota: "Gemini 免费额度暂时用完，稍后自动继续。",
   unreachable: "暂时连不上 Gemini，网络恢复后自动继续。",

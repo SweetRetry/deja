@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { create } from "zustand";
 import { toast } from "sonner";
 import { GearSixIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
-import { openKeyPage, saveSettings, setKey } from "@/features/vault/commands";
-import type { Model } from "@/features/vault/machine";
+import { openKeyPage, saveSettings } from "@/features/vault/commands";
+import { KeyField } from "./KeyField";
 import { api } from "@/lib/bridge";
-import { MODEL_FAILURE_TEXT, humanError } from "@/lib/errors";
+import { humanError } from "@/lib/errors";
 import { useHotkey } from "@/lib/use-hotkey";
 import type { AppSettings } from "@/lib/types";
 import {
@@ -153,68 +151,20 @@ function MatchRows() {
   );
 }
 
-function keyHint(model: Model, checking: boolean): string {
-  if (checking) return "正在向 Gemini 验证…";
-  if (!model.key) return "在 Google AI Studio 免费申请一个 key，粘贴到这里。key 存在本机钥匙串里。";
-  if (model.health === "ready") return `可用。尾号 ${model.key}，存在本机钥匙串里。`;
-  if (model.health === "unknown") return `尾号 ${model.key}，存在本机钥匙串里。`;
-  return MODEL_FAILURE_TEXT[model.health];
-}
-
-/** Paste, save, and hear back from Gemini at once. The stored key never comes
- *  back to the page; only its last four characters do. */
 function KeyRow() {
-  const model = useSession((s) => s.vault.model);
-  const [draft, setDraft] = useState("");
-  const [checking, setChecking] = useState(false);
-  const store = async (key: string) => {
-    setChecking(true);
-    await setKey(key);
-    setChecking(false);
-    setDraft("");
-  };
-  const replacing = draft.trim().length > 0;
+  const missing = useSession((s) => !s.vault.model.key || s.vault.model.health === "badKey");
   return (
-    <Row
-      label="Gemini API key"
-      hint={
-        <span className="flex items-center gap-2">
-          {keyHint(model, checking)}
-          {!model.key || model.health === "badKey" ? (
-            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={openKeyPage}>
-              去 AI Studio 申请
-            </Button>
-          ) : null}
-        </span>
-      }
-    >
-      <form
-        className="flex w-64 items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void store(replacing ? draft : "");
-        }}
-      >
-        <Input
-          type="password"
-          aria-label="Gemini API key"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={model.key ? `已保存，尾号 ${model.key}` : "粘贴 API key"}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        {replacing || !model.key ? (
-          <Button type="submit" variant="secondary" size="sm" disabled={!replacing || checking}>
-            保存
+    <div className="flex flex-col gap-2 py-2">
+      <div className="flex min-h-8 items-center justify-between gap-6">
+        <span className="text-sm text-foreground">Gemini API key</span>
+        {missing ? (
+          <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={openKeyPage}>
+            去 AI Studio 申请
           </Button>
-        ) : (
-          <Button type="submit" variant="ghost" size="sm" disabled={checking}>
-            移除
-          </Button>
-        )}
-      </form>
-    </Row>
+        ) : null}
+      </div>
+      <KeyField />
+    </div>
   );
 }
 
@@ -293,14 +243,10 @@ function McpSection({ settings }: { settings: AppSettings }) {
   );
 }
 
-const useOpen = create<{ open: boolean }>(() => ({ open: false }));
-const setOpen = (open: boolean) => useOpen.setState({ open });
-export const openSettings = () => setOpen(true);
-
 /** Set-and-forget decisions: how the window looks, and whether pictures go to
  *  Gemini. Every change applies at once. */
 export function SettingsDialog() {
-  const open = useOpen((s) => s.open);
+  const [open, setOpen] = useState(false);
   // Null until the backend answers; the sections that need it wait.
   const settings = useSession((s) => s.vault.settings);
   // Focus lands on the body, not on the first switch, so opening draws no ring

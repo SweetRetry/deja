@@ -16,7 +16,8 @@ test("a settled folder reads as done", () => {
   assert.deepEqual(indexStatus(base), {
     tone: "success",
     label: "索引已完成",
-    notice: null,
+    hint: null,
+    askKey: false,
     pausable: true,
     paused: false,
   });
@@ -40,20 +41,22 @@ test("semantic indexing counts embedded files while gemini answers", () => {
   assert.equal(indexStatus({ ...embedding, model: { key: "x7Qa", health: "unknown" } })?.label, "建立语义索引");
 });
 
-test("no key stops semantic indexing and points to the settings", () => {
+test("no key stops semantic indexing and asks for one", () => {
   const status = indexStatus({ ...embedding, model: { key: null, health: "unknown" } });
   assert.equal(status?.label, "等待 API key");
   assert.equal(status?.tone, "warning");
   assert.equal(status?.count, undefined);
-  assert.equal(status?.notice?.settings, true);
+  assert.equal(status?.askKey, true);
 });
 
-test("a refused key needs the settings; a spent quota only waits", () => {
+test("a refused key asks for another; a spent quota only waits", () => {
   const refused = indexStatus({ ...embedding, model: { key: "x7Qa", health: "badKey" } });
   assert.equal(refused?.label, "语义索引已暂停");
-  assert.deepEqual(refused?.notice, { text: "Gemini 不接受这个 API key，请在设置中换一个。", settings: true });
+  assert.equal(refused?.hint, "Gemini 不接受这个 API key，请换一个。");
+  assert.equal(refused?.askKey, true);
   const spent = indexStatus({ ...embedding, model: { key: "x7Qa", health: "quota" } });
-  assert.deepEqual(spent?.notice, { text: "Gemini 免费额度暂时用完，稍后自动继续。", settings: false });
+  assert.equal(spent?.hint, "Gemini 免费额度暂时用完，稍后自动继续。");
+  assert.equal(spent?.askKey, false);
 });
 
 test("paused is a warning with no count", () => {
@@ -63,11 +66,11 @@ test("paused is a warning with no count", () => {
   assert.equal(status?.paused, true);
 });
 
-test("no gemini notice when semantic search is off or the key is still loading", () => {
+test("nothing to ask when semantic search is off or the key is still loading", () => {
   const noKey = { key: null, health: "unknown" } as const;
-  assert.equal(indexStatus({ ...base, model: noKey, settings: { semantic: false, mcp: false } })?.notice, null);
-  assert.equal(indexStatus({ ...base, model: noKey, settings: null })?.notice, null);
-  assert.equal(indexStatus({ ...base, model: { key: undefined, health: "unknown" } })?.notice, null);
+  assert.equal(indexStatus({ ...base, model: noKey, settings: { semantic: false, mcp: false } })?.askKey, false);
+  assert.equal(indexStatus({ ...base, model: noKey, settings: null })?.hint, null);
+  assert.equal(indexStatus({ ...base, model: { key: undefined, health: "unknown" } })?.hint, null);
 });
 
 test("opening disables the pause button and idle shows nothing", () => {
@@ -76,12 +79,12 @@ test("opening disables the pause button and idle shows nothing", () => {
   assert.equal(indexStatus({ ...base, phase: "failed" }), null);
 });
 
-test("waiting for a scope has nothing to pause and no gemini notice", () => {
+test("waiting for a scope has nothing to pause and asks nothing", () => {
   const status = indexStatus({
     ...base,
     phase: "scoping",
     model: { key: null, health: "unknown" },
     progress: { indexed: 0, embedded: 0, total: 10, remaining: 10 },
   });
-  assert.deepEqual(status, { tone: "muted", label: "等待选择索引范围", notice: null, pausable: false, paused: false });
+  assert.deepEqual(status, { tone: "muted", label: "等待选择索引范围", hint: null, askKey: false, pausable: false, paused: false });
 });

@@ -2,11 +2,12 @@ import { useSession } from "@/app/store";
 import { useVaultPath } from "@/app/selectors";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarTrigger } from "@/components/ui/sidebar";
 import { ClipboardOffer } from "@/features/import/ClipboardOffer";
+import { KeyDialog } from "@/features/settings/KeyDialog";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { inTauri } from "@/lib/bridge";
 import { cn } from "@/lib/utils";
 import { FolderNav } from "./FolderNav";
-import { IndexNotice, IndexStatus } from "./IndexStatus";
+import { IndexStatus } from "./IndexStatus";
 import { VaultMenu } from "./VaultMenu";
 
 export function AppSidebar() {
@@ -37,6 +38,7 @@ export function AppSidebar() {
             {loaded ? <FolderNav key={path} /> : null}
           </SidebarContent>
           <ClipboardOffer />
+          <KeyDialog />
         </>
       ) : (
         <SidebarContent />
@@ -49,7 +51,6 @@ export function AppSidebar() {
           <IndexStatus />
           <div className="ml-auto">{path ? <SettingsDialog /> : null}</div>
         </div>
-        <IndexNotice />
       </SidebarFooter>
     </Sidebar>
   );

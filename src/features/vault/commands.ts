@@ -3,7 +3,7 @@ import { dispatch, session } from "@/app/store";
 import { api } from "@/lib/bridge";
 import { humanError, messageOf } from "@/lib/errors";
 import { readStored, writeStored } from "@/lib/storage";
-import type { AppSettings } from "@/lib/types";
+import type { AppSettings, ModelStatus } from "@/lib/types";
 
 const LAST_VAULT = "deja.vault";
 
@@ -44,11 +44,14 @@ export async function loadModel() {
 }
 
 /** Stores the key, or forgets it when empty; the answer says whether Gemini took it. */
-export async function setKey(key: string) {
+export async function setKey(key: string): Promise<ModelStatus | null> {
   try {
-    dispatch({ type: "KEY_SET", status: await api.setKey(key) });
+    const status = await api.setKey(key);
+    dispatch({ type: "KEY_SET", status });
+    return status;
   } catch (problem) {
     toast.error(humanError(problem));
+    return null;
   }
 }
 

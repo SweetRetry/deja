@@ -31,11 +31,15 @@ test("主题切到浅色后去掉 dark，刷新后仍是浅色", async ({ page }
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
 
-test("关闭语义搜索后不再提供搜索方式，后端也只按关键词排序", async ({ page, request }) => {
+test("没有 API key 时弹出填写窗口，选暂不使用就关掉语义搜索，后端只按关键词排序", async ({ page, request }) => {
   await request.post(`${API}/save_settings`, { data: { settings: { ...DEFAULTS, semantic: true } } });
   await openVault(page);
+  const prompt = page.getByTestId("key-dialog");
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole("button", { name: "暂不使用" }).click();
+  await expect(prompt).toBeHidden();
+
   await openSettings(page);
-  await page.getByRole("group", { name: "按画面内容搜索" }).getByRole("button", { name: "关闭" }).click();
   await expect(page.getByText("已关闭。不调用 Gemini")).toBeVisible();
   await expect(page.getByLabel("Gemini API key")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -49,15 +53,20 @@ test("关闭语义搜索后不再提供搜索方式，后端也只按关键词�
   expect(body.data.semantic).toBe(false);
 });
 
-test("没有 API key 时，侧栏和设置都指向 AI Studio 申请", async ({ page, request }) => {
+test("填写窗口关掉后不再自己弹出，点侧栏状态可以再打开", async ({ page, request }) => {
   await request.post(`${API}/save_settings`, { data: { settings: { ...DEFAULTS, semantic: true } } });
   await openVault(page);
-  await expect(page.getByText("填入 Gemini API key 后才能按画面内容搜索")).toBeVisible();
-  await page.getByRole("button", { name: "打开设置", exact: true }).click();
-  await expect(page.getByTestId("settings")).toBeVisible();
-  await expect(page.getByLabel("Gemini API key")).toHaveAttribute("type", "password");
-  await expect(page.getByRole("button", { name: "去 AI Studio 申请" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
+  const prompt = page.getByTestId("key-dialog");
+  await expect(prompt).toBeVisible();
+  await expect(prompt.getByLabel("Gemini API key")).toHaveAttribute("type", "password");
+  await expect(prompt.getByLabel("Gemini API key")).toBeFocused();
+  await expect(prompt.getByRole("button", { name: "去 AI Studio 申请" })).toBeVisible();
+  await expect(prompt.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(prompt).toBeHidden();
+
+  await page.getByRole("button", { name: "等待 API key" }).click();
+  await expect(prompt).toBeVisible();
 });
 
 test("排序选择跨刷新保留", async ({ page }) => {
