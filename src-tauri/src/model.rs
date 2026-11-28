@@ -1,307 +1,254 @@
-// Client and lifecycle for the Python embedding sidecar. The model lives in
-// another process on purpose: the vault indexer can stall, crash or be paused
-// without dragging the app down, and the memory goes away when it idles out.
-use serde::{Deserialize, Serialize};
+// Embeddings from Gemini's gemini-embedding-2. Pictures and text queries land
+// in one space, so a sentence ranks pictures directly.
+use base64::Engine as _;
+use serde::Serialize;
 use serde_json::{json, Value};
-use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// 5187 unless DEJA_MODEL_PORT says otherwise, so a test backend can run its
-/// own model next to a dev app instead of borrowing the app's.
-fn port() -> u16 {
-  std::env::var("DEJA_MODEL_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(5187)
-}
-/// Measured in sidecar/eval: 512 beats 256 by ~0.03 mAP on the 148-image set.
-pub const DIM: usize = 512;
+pub const MODEL: &str = "gemini-embedding-2";
+/// Measured on a 52-picture vault: 768 keeps 97% of the 3072-wide top 5 at a
+/// quarter of the storage; 512 drops to 90%.
+pub const DIM: usize = 768;
+pub const KEY_PAGE: &str = "https://aistudio.google.com/apikey";
+const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents";
+/// Google's retrieval prefix for this model. On the 52-picture set it was the
+/// only wording whose matches all scored above the 99th percentile of non-matches.
+const QUERY_PREFIX: &str = "task: search result | query: ";
+const QUERY_CACHE: usize = 64;
 
-/// One thing to embed: a query's text or a thumbnail's path, never both.
-/// Untagged, so it goes out as {"id","text"} or {"id","image"}, the shape
-/// embed_server.py reads.
-#[derive(Serialize)]
-#[serde(untagged)]
 pub enum Item {
   Text { id: String, text: String },
-  Image { id: String, image: String },
+  /// A thumbnail PNG in the cache.
+  Image { id: String, image: PathBuf },
 }
 
-pub fn sidecar_dir() -> Option<PathBuf> {
-  if let Ok(dir) = std::env::var("DEJA_SIDECAR") {
-    let path = PathBuf::from(dir);
-    if path.join("embed_server.py").exists() {
-      return Some(path);
+/// Why Gemini gave no vectors. Each one holds further calls for a while, so a
+/// bad key or a spent quota is not hit again by every index slice.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Failure {
+  BadKey,
+  Region,
+  Quota,
+  Unreachable,
+  Rejected,
+}
+
+impl Failure {
+  /// None holds until the key changes.
+  fn hold_for(self, retry_after: Option<Duration>) -> Option<Duration> {
+    match self {
+      Failure::BadKey => None,
+      Failure::Quota => Some(retry_after.unwrap_or(Duration::from_secs(60))),
+      Failure::Region | Failure::Rejected => Some(Duration::from_secs(60)),
+      Failure::Unreachable => Some(Duration::from_secs(15)),
     }
   }
-  let mut candidates = vec![PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../sidecar"))];
-  if let Ok(cwd) = std::env::current_dir() {
-    candidates.push(cwd.join("sidecar"));
-  }
-  candidates.into_iter().find(|path| path.join("embed_server.py").exists())
 }
 
-fn python(dir: &PathBuf) -> PathBuf {
-  let venv = dir.join(".venv/bin/python");
-  if venv.exists() {
-    venv
+struct Hold {
+  failure: Failure,
+  until: Option<Instant>,
+}
+
+static HOLD: Mutex<Option<Hold>> = Mutex::new(None);
+/// The keychain is asked once; set_key keeps this copy current.
+static KEY: Mutex<Option<Option<String>>> = Mutex::new(None);
+static QUERIES: Mutex<VecDeque<(String, Vec<f32>)>> = Mutex::new(VecDeque::new());
+
+/// The failure still holding calls back, if any.
+pub fn failure() -> Option<Failure> {
+  let mut hold = HOLD.lock().unwrap_or_else(|p| p.into_inner());
+  match &*hold {
+    Some(Hold { failure, until }) if until.map_or(true, |at| Instant::now() < at) => Some(*failure),
+    _ => {
+      *hold = None;
+      None
+    }
+  }
+}
+
+fn hold(failure: Failure, retry_after: Option<Duration>) {
+  let until = failure.hold_for(retry_after).map(|wait| Instant::now() + wait);
+  *HOLD.lock().unwrap_or_else(|p| p.into_inner()) = Some(Hold { failure, until });
+}
+
+fn release() {
+  *HOLD.lock().unwrap_or_else(|p| p.into_inner()) = None;
+}
+
+fn key() -> Option<String> {
+  KEY.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(crate::keychain::read).clone()
+}
+
+/// The last four characters, enough to tell keys apart; the key itself never leaves Rust.
+pub fn key_hint() -> Option<String> {
+  key().map(|key| key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect())
+}
+
+/// Stores the key, or forgets it when empty, and lifts any hold the old key earned.
+pub fn set_key(raw: &str) -> Result<(), String> {
+  let key = raw.trim();
+  if key.is_empty() {
+    crate::keychain::delete();
+  } else if !key.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) || key.len() > 256 {
+    return Err("api key is malformed".into());
   } else {
-    PathBuf::from("python3")
+    crate::keychain::write(key)?;
   }
-}
-
-fn request(path: &str, body: Option<&str>, timeout: Duration) -> Result<Value, String> {
-  let payload = body.unwrap_or("");
-  let port = port();
-  let mut stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("sidecar is not running: {e}"))?;
-  stream.set_read_timeout(Some(timeout)).map_err(|e| e.to_string())?;
-  stream.set_write_timeout(Some(timeout)).map_err(|e| e.to_string())?;
-  let head = if body.is_none() {
-    format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n")
-  } else {
-    format!(
-      "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-      payload.len()
-    )
-  };
-  stream.write_all(head.as_bytes()).map_err(|e| e.to_string())?;
-  stream.write_all(payload.as_bytes()).map_err(|e| e.to_string())?;
-  let mut raw = Vec::new();
-  stream.read_to_end(&mut raw).map_err(|e| e.to_string())?;
-  let text = String::from_utf8_lossy(&raw);
-  let (headers, body) = text.split_once("\r\n\r\n").ok_or("sidecar returned nothing")?;
-  let status: u16 = headers
-    .lines()
-    .next()
-    .and_then(|line| line.split_whitespace().nth(1))
-    .and_then(|code| code.parse().ok())
-    .unwrap_or(0);
-  // The sidecar always answers with a Content-Length body (embed_server.py
-  // _send_json), never chunked, so the body is the bytes after the headers.
-  if status != 200 {
-    return Err(format!("sidecar said {status}: {body}"));
-  }
-  serde_json::from_str(body).map_err(|e| format!("sidecar sent invalid json: {e}"))
-}
-
-pub fn healthy() -> bool {
-  state() == State::Ready
-}
-
-/// The model process has four states and every caller goes through them.
-/// Without this, parallel callers each spawned a process: two lost the port and
-/// three copies of a 1.2 GB model sat in memory.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum State {
-  Stopped,
-  Starting,
-  Ready,
-  Failed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Transition {
-  Spawn,
-  BecameReady,
-  BecameUnhealthy,
-  Failed,
-  Stop,
-}
-
-pub fn advance(state: State, transition: Transition) -> State {
-  match (state, transition) {
-    (State::Starting, Transition::BecameReady) => State::Ready,
-    (State::Ready, Transition::BecameUnhealthy) => State::Stopped,
-    (State::Starting, Transition::Failed) => State::Failed,
-    (State::Stopped | State::Failed, Transition::Spawn) => State::Starting,
-    // A start in progress is left alone; it idles out on its own.
-    (State::Starting, Transition::Stop) => State::Starting,
-    (_, Transition::Stop) => State::Stopped,
-    // A spawn while starting or ready would be a second model process.
-    (other, _) => other,
-  }
-}
-
-static STATE: std::sync::Mutex<State> = std::sync::Mutex::new(State::Stopped);
-
-/// The write end of the model's stdin. It is never written to; when this
-/// process exits for any reason the OS closes it, the model reads EOF and exits.
-/// Without it a restarted app found the old model still on the port and kept
-/// talking to stale code.
-static LIFELINE: std::sync::Mutex<Option<std::process::ChildStdin>> = std::sync::Mutex::new(None);
-
-fn health_probe() -> bool {
-  request("/health", None, Duration::from_millis(600)).is_ok()
-}
-
-/// Health is cached in the state: a stopped model answers without a request,
-/// and a start in progress never answers "healthy" early.
-pub fn state() -> State {
-  refresh(&health_probe)
-}
-
-/// `state` with the probe passed in, so a test can stand in for the sidecar.
-fn refresh(healthy: &dyn Fn() -> bool) -> State {
-  let mut guard = STATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-  if *guard == State::Ready && !healthy() {
-    *guard = advance(*guard, Transition::BecameUnhealthy);
-  }
-  *guard
-}
-
-/// Applies `transition` under the lock and returns the state it found. A
-/// caller that finds Stopped or Failed under Spawn has moved it to Starting
-/// itself, so it alone owns the process launch.
-fn transition(transition: Transition) -> State {
-  let mut guard = STATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-  let before = *guard;
-  *guard = advance(before, transition);
-  before
-}
-
-/// For callers that need the model now: ready stays ready, a model that idled
-/// out is started again, and a start in progress or a failed one is not
-/// waited on (the caller falls back to keywords; a failure is retried by the user).
-pub fn ready_or_restart() -> bool {
-  match state() {
-    State::Ready => true,
-    State::Stopped => ensure_started(Duration::from_secs(60)).is_ok(),
-    State::Starting | State::Failed => false,
-  }
-}
-
-/// Frees the model's memory now. Closing its stdin is the sidecar's exit
-/// signal; a start in progress keeps its stdin (see `advance`).
-pub fn stop() {
-  if transition(Transition::Stop) == State::Starting {
-    return;
-  }
-  if let Ok(mut lifeline) = LIFELINE.lock() {
-    lifeline.take();
-  }
-}
-
-/// Starts the sidecar if needed and waits until it answers. Returns the time
-/// the model took to come up, in milliseconds.
-pub fn ensure_started(timeout: Duration) -> Result<u128, String> {
-  start(timeout, &spawn_sidecar, &health_probe)
-}
-
-/// `ensure_started` with its two effects passed in: how to spawn the process
-/// and how to ask whether it answers.
-fn start(timeout: Duration, spawn: &dyn Fn() -> Result<(), String>, healthy: &dyn Fn() -> bool) -> Result<u128, String> {
-  // A model that idled out is noticed before the claim, so it is started again.
-  refresh(healthy);
-  match transition(Transition::Spawn) {
-    State::Ready => return Ok(0),
-    State::Starting => {
-      // Another caller owns the spawn; wait for it instead of starting a second.
-      let started = Instant::now();
-      while started.elapsed() < timeout {
-        if refresh(healthy) == State::Ready {
-          return Ok(0);
-        }
-        std::thread::sleep(Duration::from_millis(250));
-      }
-      return Err("another caller is still starting the model".into());
-    }
-    State::Stopped | State::Failed => {}
-  }
-  if let Err(problem) = spawn() {
-    // Nothing is coming up, so the next caller must not wait for it.
-    transition(Transition::Failed);
-    return Err(problem);
-  }
-  let started = Instant::now();
-  while started.elapsed() < timeout {
-    if healthy() {
-      transition(Transition::BecameReady);
-      return Ok(started.elapsed().as_millis());
-    }
-    std::thread::sleep(Duration::from_millis(250));
-  }
-  transition(Transition::Failed);
-  Err(format!("model did not answer within {}s", timeout.as_secs()))
-}
-
-/// Launches embed_server.py with its output in model.log and its stdin held
-/// by LIFELINE.
-fn spawn_sidecar() -> Result<(), String> {
-  let dir = sidecar_dir().ok_or("sidecar/embed_server.py not found")?;
-  // Keep the model's own output: when it dies, this file says why.
-  let log_dir = crate::data_dir();
-  let _ = std::fs::create_dir_all(&log_dir);
-  let log = std::fs::OpenOptions::new()
-    .create(true)
-    .append(true)
-    .open(log_dir.join("model.log"))
-    .ok();
-  let mut child = Command::new(python(&dir))
-    .arg(dir.join("embed_server.py"))
-    .arg("--port")
-    .arg(port().to_string())
-    .arg("--dim")
-    .arg(DIM.to_string())
-    .arg("--idle-timeout")
-    .arg(crate::settings::get().model_idle_secs.to_string())
-    .arg("--exit-with-stdin")
-    .current_dir(&dir)
-    .stdin(Stdio::piped())
-    .stdout(match &log {
-      Some(file) => Stdio::from(file.try_clone().map_err(|e| e.to_string())?),
-      None => Stdio::null(),
-    })
-    .stderr(match &log {
-      Some(file) => Stdio::from(file.try_clone().map_err(|e| e.to_string())?),
-      None => Stdio::null(),
-    })
-    .spawn()
-    .map_err(|e| format!("cannot start the model process: {e}"))?;
-  if let Ok(mut lifeline) = LIFELINE.lock() {
-    *lifeline = child.stdin.take();
-  }
-  std::thread::spawn(move || {
-    let _ = child.wait();
-  });
+  *KEY.lock().unwrap_or_else(|p| p.into_inner()) = Some((!key.is_empty()).then(|| key.to_string()));
+  release();
   Ok(())
 }
 
-#[derive(Deserialize)]
-struct EmbedResponse {
-  vectors: Vec<VectorRow>,
+/// The client, when semantic search is on and a key is stored.
+pub struct Gemini {
+  key: String,
 }
 
-#[derive(Deserialize)]
-struct VectorRow {
-  id: String,
-  vector: Vec<f32>,
+pub fn gemini() -> Option<Gemini> {
+  if !crate::settings::get().semantic {
+    return None;
+  }
+  key().map(|key| Gemini { key })
 }
 
-pub fn embed(items: &[Item]) -> Result<Vec<(String, Vec<f32>)>, String> {
-  if items.is_empty() {
-    return Ok(Vec::new());
+impl Gemini {
+  /// Vectors for the items that could be read, in their order.
+  pub fn embed(&self, items: &[Item]) -> Result<Vec<(String, Vec<f32>)>, Failure> {
+    if let Some(failure) = failure() {
+      return Err(failure);
+    }
+    let (ids, body) = request_body(items);
+    if ids.is_empty() {
+      return Ok(Vec::new());
+    }
+    match post(&self.key, &body) {
+      Ok(vectors) if vectors.len() == ids.len() => Ok(ids.into_iter().zip(vectors).collect()),
+      Ok(_) => Err(Failure::Rejected),
+      Err((failure, retry_after)) => {
+        hold(failure, retry_after);
+        Err(failure)
+      }
+    }
   }
-  let body = serde_json::to_string(&json!({ "items": items, "dim": DIM })).map_err(|e| e.to_string())?;
-  if std::env::var("DEJA_DEBUG_EMBED").is_ok() {
-    let log = crate::data_dir().join("embed-client.log");
-    let _ = std::fs::OpenOptions::new().create(true).append(true).open(&log).map(|mut file| {
-      use std::io::Write;
-      let _ = writeln!(file, "items={} bytes={} {}", items.len(), body.len(), &body[..body.len().min(400)]);
-    });
+
+  /// A search query's vector. Every index slice replays the search, so the
+  /// same query is asked of Gemini once.
+  pub fn query(&self, query: &str) -> Result<Vec<f32>, Failure> {
+    if let Some((_, vector)) = QUERIES.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|(text, _)| text == query) {
+      return Ok(vector.clone());
+    }
+    let item = Item::Text { id: String::new(), text: format!("{QUERY_PREFIX}{query}") };
+    let vector = self.embed(&[item])?.pop().map(|(_, vector)| vector).ok_or(Failure::Rejected)?;
+    let mut cache = QUERIES.lock().unwrap_or_else(|p| p.into_inner());
+    if cache.len() == QUERY_CACHE {
+      cache.pop_front();
+    }
+    cache.push_back((query.to_string(), vector.clone()));
+    Ok(vector)
   }
-  let value = request("/embed", Some(&body), Duration::from_secs(120))?;
-  let parsed: EmbedResponse =
-    serde_json::from_value(value).map_err(|e| format!("sidecar sent an unexpected shape: {e}"))?;
-  Ok(parsed.vectors.into_iter().map(|row| (row.id, row.vector)).collect())
+
+  /// One real call, past any hold, so the settings pane can say whether the key works.
+  pub fn verify(&self) -> Result<(), Failure> {
+    release();
+    self.embed(&[Item::Text { id: String::new(), text: "ping".into() }]).map(|_| ())
+  }
+}
+
+/// The batchEmbedContents body, and the ids of the items it carries. A
+/// thumbnail that cannot be read is left out rather than failing the batch.
+fn request_body(items: &[Item]) -> (Vec<String>, Value) {
+  let mut ids = Vec::new();
+  let mut requests = Vec::new();
+  for item in items {
+    let (id, part) = match item {
+      Item::Text { id, text } => (id, json!({ "text": text })),
+      Item::Image { id, image } => match std::fs::read(image) {
+        Ok(bytes) => (
+          id,
+          json!({ "inlineData": { "mimeType": "image/png", "data": base64::engine::general_purpose::STANDARD.encode(bytes) } }),
+        ),
+        Err(_) => continue,
+      },
+    };
+    ids.push(id.clone());
+    requests.push(json!({
+      "model": format!("models/{MODEL}"),
+      "content": { "parts": [part] },
+      "outputDimensionality": DIM,
+    }));
+  }
+  (ids, json!({ "requests": requests }))
+}
+
+fn client() -> &'static reqwest::blocking::Client {
+  static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+  CLIENT.get_or_init(|| {
+    reqwest::blocking::Client::builder()
+      .timeout(Duration::from_secs(60))
+      .build()
+      .expect("an http client with default settings builds")
+  })
+}
+
+fn post(key: &str, body: &Value) -> Result<Vec<Vec<f32>>, (Failure, Option<Duration>)> {
+  let response = client()
+    .post(ENDPOINT)
+    .header("x-goog-api-key", key)
+    .header("content-type", "application/json")
+    .body(body.to_string())
+    .send()
+    .map_err(|_| (Failure::Unreachable, None))?;
+  let status = response.status().as_u16();
+  let text = response.text().map_err(|_| (Failure::Unreachable, None))?;
+  if status == 200 {
+    parse_vectors(&text).ok_or((Failure::Rejected, None))
+  } else {
+    Err(classify(status, &text))
+  }
+}
+
+fn parse_vectors(body: &str) -> Option<Vec<Vec<f32>>> {
+  let value: Value = serde_json::from_str(body).ok()?;
+  value["embeddings"]
+    .as_array()?
+    .iter()
+    .map(|row| row["values"].as_array()?.iter().map(|x| x.as_f64().map(|x| x as f32)).collect())
+    .collect()
+}
+
+/// Reads Google's error body (google.rpc.Status) into what the app can act on.
+fn classify(status: u16, body: &str) -> (Failure, Option<Duration>) {
+  let value: Value = serde_json::from_str(body).unwrap_or_default();
+  let error = &value["error"];
+  let message = error["message"].as_str().unwrap_or_default();
+  let details = error["details"].as_array().cloned().unwrap_or_default();
+  let reason = details.iter().find_map(|d| d["reason"].as_str()).unwrap_or_default();
+  let retry_after = details
+    .iter()
+    .find_map(|d| d["retryDelay"].as_str())
+    .and_then(|delay| delay.trim_end_matches('s').parse::<f64>().ok())
+    .map(Duration::from_secs_f64);
+  let failure = match status {
+    429 => Failure::Quota,
+    _ if message.contains("location is not supported") => Failure::Region,
+    _ if reason == "API_KEY_INVALID" || message.contains("API key not valid") => Failure::BadKey,
+    401 | 403 => Failure::BadKey,
+    500..=599 => Failure::Unreachable,
+    _ => Failure::Rejected,
+  };
+  (failure, retry_after)
 }
 
 pub fn cosine(a: &[f32], b: &[f32]) -> f32 {
   if a.len() != b.len() || a.is_empty() {
     return 0.0;
   }
-  let mut dot = 0.0;
-  let mut na = 0.0;
-  let mut nb = 0.0;
+  let (mut dot, mut na, mut nb) = (0.0, 0.0, 0.0);
   for i in 0..a.len() {
     dot += a[i] * b[i];
     na += a[i] * a[i];
@@ -318,15 +265,51 @@ mod tests {
   use super::*;
 
   #[test]
-  fn an_item_is_sent_as_id_and_text_or_image() {
+  fn the_body_asks_for_768_dims_per_item_and_skips_unreadable_thumbnails() {
+    let thumb = std::env::temp_dir().join(format!("deja-model-{}.png", std::process::id()));
+    std::fs::write(&thumb, b"png").expect("thumb");
     let items = [
-      Item::Text { id: "query".into(), text: "海边的照片".into() },
-      Item::Image { id: "a/b.png".into(), image: "/cache/thumbs/0001.png".into() },
+      Item::Text { id: "q".into(), text: "海边".into() },
+      Item::Image { id: "a.png".into(), image: thumb.clone() },
+      Item::Image { id: "gone.png".into(), image: "/no/such/thumb.png".into() },
     ];
+    let (ids, body) = request_body(&items);
+    assert_eq!(ids, vec!["q".to_string(), "a.png".to_string()]);
     assert_eq!(
-      serde_json::to_string(&items).expect("serialize"),
-      r#"[{"id":"query","text":"海边的照片"},{"id":"a/b.png","image":"/cache/thumbs/0001.png"}]"#
+      body,
+      json!({ "requests": [
+        { "model": "models/gemini-embedding-2", "content": { "parts": [{ "text": "海边" }] }, "outputDimensionality": 768 },
+        { "model": "models/gemini-embedding-2", "content": { "parts": [{ "inlineData": { "mimeType": "image/png", "data": "cG5n" } }] }, "outputDimensionality": 768 },
+      ]})
     );
+    let _ = std::fs::remove_file(thumb);
+  }
+
+  #[test]
+  fn vectors_come_back_in_request_order() {
+    let body = r#"{"embeddings":[{"values":[0.5,-0.25]},{"values":[1.0,0.0]}]}"#;
+    assert_eq!(parse_vectors(body), Some(vec![vec![0.5, -0.25], vec![1.0, 0.0]]));
+    assert_eq!(parse_vectors(r#"{"embeddings":[{"nope":1}]}"#), None);
+  }
+
+  #[test]
+  fn google_errors_become_what_the_app_can_act_on() {
+    let bad_key = r#"{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_INVALID"}]}}"#;
+    assert_eq!(classify(400, bad_key), (Failure::BadKey, None));
+    let quota = r#"{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"37s"}]}}"#;
+    assert_eq!(classify(429, quota), (Failure::Quota, Some(Duration::from_secs(37))));
+    let region = r#"{"error":{"code":400,"message":"User location is not supported for the API use.","status":"FAILED_PRECONDITION"}}"#;
+    assert_eq!(classify(400, region), (Failure::Region, None));
+    assert_eq!(classify(403, r#"{"error":{"status":"PERMISSION_DENIED"}}"#), (Failure::BadKey, None));
+    assert_eq!(classify(503, "upstream reset"), (Failure::Unreachable, None));
+    assert_eq!(classify(400, r#"{"error":{"message":"Invalid image"}}"#), (Failure::Rejected, None));
+  }
+
+  #[test]
+  fn a_bad_key_holds_until_replaced_and_a_quota_for_its_retry_delay() {
+    assert_eq!(Failure::BadKey.hold_for(Some(Duration::from_secs(5))), None);
+    assert_eq!(Failure::Quota.hold_for(Some(Duration::from_secs(37))), Some(Duration::from_secs(37)));
+    assert_eq!(Failure::Quota.hold_for(None), Some(Duration::from_secs(60)));
   }
 
   #[test]
@@ -334,85 +317,5 @@ mod tests {
     assert!((cosine(&[1.0, 0.0], &[0.5, 0.0]) - 1.0).abs() < 1e-6);
     assert!(cosine(&[1.0, 0.0], &[0.0, 1.0]).abs() < 1e-6);
     assert_eq!(cosine(&[], &[]), 0.0);
-  }
-
-  #[test]
-  fn one_start_at_a_time_is_a_state_rule() {
-    assert_eq!(advance(State::Stopped, Transition::Spawn), State::Starting);
-    assert_eq!(advance(State::Starting, Transition::Spawn), State::Starting, "no second process");
-    assert_eq!(advance(State::Ready, Transition::Spawn), State::Ready, "ready never spawns again");
-    assert_eq!(advance(State::Starting, Transition::BecameReady), State::Ready);
-    assert_eq!(advance(State::Ready, Transition::BecameUnhealthy), State::Stopped, "an idle exit is noticed");
-    assert_eq!(advance(State::Ready, Transition::Stop), State::Stopped);
-    assert_eq!(advance(State::Failed, Transition::Stop), State::Stopped);
-    assert_eq!(advance(State::Starting, Transition::Stop), State::Starting, "a start in progress is left alone");
-  }
-
-  /// Tests that drive the process-wide STATE take this lock so they do not
-  /// see each other's transitions.
-  static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-  fn reset() {
-    *STATE.lock().expect("state lock") = State::Stopped;
-  }
-
-  #[test]
-  fn parallel_callers_spawn_one_process() {
-    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-    let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
-    for round in 0..200 {
-      reset();
-      let spawns = AtomicUsize::new(0);
-      let barrier = std::sync::Barrier::new(8);
-      let spawn = || {
-        spawns.fetch_add(1, SeqCst);
-        Ok(())
-      };
-      // The fake model answers the moment anyone has spawned it.
-      let healthy = || spawns.load(SeqCst) > 0;
-      std::thread::scope(|scope| {
-        let callers: Vec<_> = (0..8)
-          .map(|_| {
-            scope.spawn(|| {
-              barrier.wait();
-              start(Duration::from_secs(5), &spawn, &healthy)
-            })
-          })
-          .collect();
-        for caller in callers {
-          caller.join().expect("caller thread").expect("every caller gets a ready model");
-        }
-      });
-      assert_eq!(spawns.load(SeqCst), 1, "round {round}: one process for eight callers");
-      assert_eq!(refresh(&healthy), State::Ready);
-    }
-  }
-
-  #[test]
-  fn a_launch_that_fails_is_not_a_start_in_progress() {
-    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-    let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
-    reset();
-    let never = || false;
-    let refused = start(Duration::from_millis(300), &|| Err("no python".to_string()), &never);
-    assert_eq!(refused, Err("no python".to_string()));
-    assert_eq!(refresh(&never), State::Failed, "nothing is starting, so nothing is waited on");
-
-    let spawns = AtomicUsize::new(0);
-    let spawn = || {
-      spawns.fetch_add(1, SeqCst);
-      Ok(())
-    };
-    let healthy = || spawns.load(SeqCst) > 0;
-    assert!(start(Duration::from_secs(5), &spawn, &healthy).is_ok(), "the next caller launches again");
-    assert_eq!(spawns.load(SeqCst), 1);
-  }
-
-  #[test]
-  fn a_failed_start_can_be_retried() {
-    let failed = advance(State::Starting, Transition::Failed);
-    assert_eq!(failed, State::Failed);
-    assert_eq!(advance(failed, Transition::Spawn), State::Starting);
-    assert_eq!(advance(failed, Transition::BecameReady), failed, "only a spawn leaves failed");
   }
 }

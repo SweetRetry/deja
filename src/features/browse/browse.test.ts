@@ -34,6 +34,7 @@ const response = (paths: string[]): SearchResponse => ({
   scores: {},
   colorCounts: [],
   semantic: false,
+  modelError: null,
   tookMs: 0,
 });
 

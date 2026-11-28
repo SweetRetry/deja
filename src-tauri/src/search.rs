@@ -151,16 +151,11 @@ fn all_entries(engine: &Engine) -> Vec<Entry> {
 
 const SEMANTIC_K: usize = 400;
 
-/// Wrapping the query as "<q>的照片" lifted mAP 0.892 → 0.937 on the 148-image
-/// eval set and left the 50-image set flat (sidecar/eval).
-fn query_text(query: &str) -> String {
-  format!("{query}的照片")
-}
-
-/// Text→image cosine mapped onto 0..100. Measured over both eval folders:
-/// non-matches have median 0.59, matches median 0.66 and 95th pct 0.70.
+/// Text→image cosine mapped onto 0..100. Measured with gemini-embedding-2 at
+/// 768 on a 52-picture vault and 10 queries: non-matches have median 0.51 and
+/// 99th pct 0.58, matches run 0.60 to 0.70 with median 0.63.
 fn match_percent(cosine: f32) -> u8 {
-  (((cosine - 0.58) / 0.12).clamp(0.0, 1.0) * 100.0).round() as u8
+  (((cosine - 0.51) / 0.16).clamp(0.0, 1.0) * 100.0).round() as u8
 }
 
 /// Reciprocal rank fusion: a result that is near the top of both lists wins.
@@ -185,9 +180,9 @@ pub fn run(args: &Value) -> Result<Value, String> {
   let sort = sort.unwrap_or_else(|| "name".into());
   let want_semantic = semantic.unwrap_or(true);
   let started = std::time::Instant::now();
-  // Before the engine lock: a model that idled out takes ~3 s to come back.
-  let model_ready =
-    want_semantic && crate::settings::get().semantic && !query.is_empty() && model::ready_or_restart();
+  // Before the engine lock: Gemini answers in about a second.
+  let query_vector = model::gemini().filter(|_| want_semantic && !query.is_empty()).map(|gemini| gemini.query(&query));
+  let model_error = query_vector.as_ref().and_then(|result| result.as_ref().err().copied());
   let guard = ENGINE.lock().expect("engine lock");
   let engine = guard.as_ref().ok_or("no vault open")?;
   // Colour counts use every filter but colour, so each swatch says how many
@@ -224,19 +219,14 @@ pub fn run(args: &Value) -> Result<Value, String> {
     // describes. Cosines sit in a narrow band (unrelated queries still score
     // ~0.6), so no cutoff; the ranking carries the signal.
     let mut similarity: std::collections::BTreeMap<String, f32> = Default::default();
-    if model_ready {
-      let query_item = model::Item::Text { id: "query".into(), text: query_text(&query) };
-      if let Ok(vectors) = model::embed(&[query_item]) {
-        if let Some((_, query_vector)) = vectors.first() {
-          if let Ok(hits) = engine.vectors.nearest(query_vector, SEMANTIC_K) {
-            let in_pool: std::collections::BTreeSet<&String> = pool.iter().map(|entry| &entry.rel_path).collect();
-            similarity = hits
-              .into_iter()
-              .filter(|(rel, _)| in_pool.contains(rel))
-              .map(|(rel, distance)| (rel, 1.0 - distance))
-              .collect();
-          }
-        }
+    if let Some(Ok(query_vector)) = &query_vector {
+      if let Ok(hits) = engine.vectors.nearest(query_vector, SEMANTIC_K) {
+        let in_pool: std::collections::BTreeSet<&String> = pool.iter().map(|entry| &entry.rel_path).collect();
+        similarity = hits
+          .into_iter()
+          .filter(|(rel, _)| in_pool.contains(rel))
+          .map(|(rel, distance)| (rel, 1.0 - distance))
+          .collect();
       }
     }
     let mut semantic_order: Vec<String> = similarity.keys().cloned().collect();
@@ -257,6 +247,7 @@ pub fn run(args: &Value) -> Result<Value, String> {
     "entries": ranked,
     "scores": scores,
     "semantic": semantic_used,
+    "modelError": model_error,
     "tookMs": started.elapsed().as_millis(),
     "colorCounts": color_counts,
   }))
@@ -429,9 +420,9 @@ mod tests {
   #[test]
   fn match_percent_spans_the_measured_band() {
     assert_eq!(match_percent(0.50), 0);
-    assert_eq!(match_percent(0.61), 25);
-    assert_eq!(match_percent(0.67), 75);
-    assert_eq!(match_percent(0.80), 100);
+    assert_eq!(match_percent(0.55), 25);
+    assert_eq!(match_percent(0.63), 75);
+    assert_eq!(match_percent(0.70), 100);
   }
 
   #[test]

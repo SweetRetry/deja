@@ -13,7 +13,7 @@
     "tauri": "tauri",
     "install:app": "sh scripts/install-app.sh",
     "e2e:build": "cargo build --manifest-path src-tauri/Cargo.toml --bin deja-e2e --features e2e",
-    "e2e:api": "DEJA_DATA_DIR=.e2e-data src-tauri/target/debug/deja-e2e",
+    "e2e:api": "mkdir -p .e2e-data && printf '{\"semantic\":false}' > .e2e-data/settings.json && DEJA_DATA_DIR=.e2e-data src-tauri/target/debug/deja-e2e",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "fixtures": "node scripts/make-fixtures.mjs",
     "demo": "node scripts/make-demo.mjs",

@@ -1,24 +1,25 @@
 // Builds promo/.vault/ for promo/mg.html from a real Déjà vault: downscaled
-// pictures, their Markdown sources, and what embeddinggemma-2 makes of them.
+// pictures, their Markdown sources, and what gemini-embedding-2 makes of them.
 //
-//   DEJA_VAULT=~/Documents/Deja\ Vault node scripts/make-mg-assets.mjs
+//   GEMINI_API_KEY=… DEJA_VAULT=~/Documents/Deja\ Vault node scripts/make-mg-assets.mjs
 //
-// Scores use the app's own recipe (src-tauri/src/search.rs): 512 dims, the
-// query wrapped as "<q>的照片", cosine mapped by (c - 0.58) / 0.12. The 2D map is
-// the first two principal components of the image vectors, so where a picture
-// sits in the film is where the model put it.
-import { spawn, spawnSync } from "node:child_process";
+// Scores use the app's own recipe (src-tauri/src/model.rs, search.rs): 768
+// dims, the retrieval query prefix, cosine mapped by (c - 0.51) / 0.16. The 2D
+// map is the first two principal components of the image vectors, so where a
+// picture sits in the film is where the model put it.
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 
 const VAULT = resolve(process.env.DEJA_VAULT ?? join(homedir(), "Documents/Deja Vault"));
 const OUT = resolve("promo/.vault");
 /** The searches the film types, in order. */
 const QUERIES = (process.env.MG_QUERIES ?? "红色的花,雨夜的赛车").split(",");
-const DIM = 512;
-const PORT = 5199;
+const MODEL = "gemini-embedding-2";
+const DIM = 768;
+const KEY = process.env.GEMINI_API_KEY;
+if (!KEY) throw new Error("set GEMINI_API_KEY (https://aistudio.google.com/apikey)");
 
 // Personal photos and other products' screens stay out of a promo.
 const SKIP = [/^life\//, /^website\/HU-iLOebgAAoIUd\.jpg$/, /^website\/image( 2)?\.png$/];
@@ -51,33 +52,25 @@ console.log(`${items.length} pictures from ${VAULT}`);
 
 // ---------- the model ----------
 
-const server = spawn("sidecar/.venv/bin/python", ["sidecar/embed_server.py", "--port", String(PORT), "--dim", String(DIM), "--offline", "--exit-with-stdin", "--idle-timeout", "0"], {
-  stdio: ["pipe", "pipe", "inherit"],
-});
-await new Promise((ready, fail) => {
-  createInterface({ input: server.stdout }).on("line", (line) => line.trim() === "ready" && ready());
-  server.on("exit", (code) => fail(new Error(`sidecar exited ${code}`)));
-});
-
-async function embed(batch) {
-  const response = await fetch(`http://127.0.0.1:${PORT}/embed`, {
+async function embed(parts) {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:batchEmbedContents`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ items: batch, dim: DIM }),
+    headers: { "content-type": "application/json", "x-goog-api-key": KEY },
+    body: JSON.stringify({
+      requests: parts.map((part) => ({ model: `models/${MODEL}`, content: { parts: [part] }, outputDimensionality: DIM })),
+    }),
   });
   if (!response.ok) throw new Error(await response.text());
-  return (await response.json()).vectors.map((v) => v.vector);
+  return (await response.json()).embeddings.map((e) => e.values);
 }
 
+const picture = (file) => ({ inlineData: { mimeType: "image/jpeg", data: readFileSync(join(OUT, file)).toString("base64") } });
 const vectors = [];
-for (let i = 0; i < items.length; i += 8) {
-  vectors.push(...(await embed(items.slice(i, i + 8).map((item, k) => ({ id: String(i + k), image: join(VAULT, item.rel) })))));
-}
-const queryVectors = await embed(QUERIES.map((q, i) => ({ id: `q${i}`, text: `${q}的照片` })));
-server.stdin.end();
+for (let i = 0; i < items.length; i += 8) vectors.push(...(await embed(items.slice(i, i + 8).map((item) => picture(item.file)))));
+const queryVectors = await embed(QUERIES.map((q) => ({ text: `task: search result | query: ${q}` })));
 
 const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
-const percent = (cosine) => Math.round(Math.min(1, Math.max(0, (cosine - 0.58) / 0.12)) * 100);
+const percent = (cosine) => Math.round(Math.min(1, Math.max(0, (cosine - 0.51) / 0.16)) * 100);
 
 for (const [qi, q] of QUERIES.entries()) {
   const ranked = items.map((item, i) => ({ rel: item.rel, c: dot(vectors[i], queryVectors[qi]) })).sort((a, b) => b.c - a.c);
@@ -120,7 +113,7 @@ const norm = ([x, y]) => [
 
 const manifest = {
   queries: QUERIES,
-  model: "google/embeddinggemma-2",
+  model: MODEL,
   dim: DIM,
   items: items.map((item, i) => {
     const cosine = queryVectors.map((q) => dot(vectors[i], q));

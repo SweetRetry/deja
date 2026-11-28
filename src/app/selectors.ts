@@ -6,6 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 import { shownPaths } from "@/features/browse/browse";
 import { isBelowMatch, usePreferences } from "@/features/settings/preferences";
 import { moveTargets } from "@/features/sidebar/folder-tree";
+import { semanticOn } from "@/features/vault/machine";
 import type { Entry, SearchScore } from "@/lib/types";
 import { baseName } from "@/lib/utils";
 import { useSession, type Session } from "./store";
@@ -57,7 +58,7 @@ export const useDropTarget = () =>
     return baseName(s.browse.filter.folder, baseName(root, root));
   });
 
-export const useSemanticEnabled = () => useSession((s) => s.vault.settings?.semantic ?? false);
+export const useSemanticEnabled = () => useSession((s) => semanticOn(s.vault));
 
 /** Every folder of the vault a file can move into, for "移动到". */
 export function useMoveTargets() {

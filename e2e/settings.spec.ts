@@ -3,7 +3,8 @@ import { openFolder } from "./helpers";
 
 // Relative to baseURL: vite proxies /api to the e2e backend.
 const API = "/api";
-const DEFAULTS = { semantic: true, modelIdleSecs: 300 };
+/** What e2e:api starts with: no Gemini calls, so the suite runs offline. */
+const DEFAULTS = { semantic: false, mcp: false };
 
 async function openVault(page: Page) {
   await openFolder(page);
@@ -31,11 +32,12 @@ test("主题切到浅色后去掉 dark，刷新后仍是浅色", async ({ page }
 });
 
 test("关闭语义搜索后不再提供搜索方式，后端也只按关键词排序", async ({ page, request }) => {
+  await request.post(`${API}/save_settings`, { data: { settings: { ...DEFAULTS, semantic: true } } });
   await openVault(page);
   await openSettings(page);
   await page.getByRole("group", { name: "按画面内容搜索" }).getByRole("button", { name: "关闭" }).click();
-  await expect(page.getByText("已关闭。不加载语义模型")).toBeVisible();
-  await expect(page.getByRole("group", { name: "空闲后释放模型" })).toHaveCount(0);
+  await expect(page.getByText("已关闭。不调用 Gemini")).toBeVisible();
+  await expect(page.getByLabel("Gemini API key")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await page.getByPlaceholder(/搜索/).fill("黄昏");
@@ -45,6 +47,17 @@ test("关闭语义搜索后不再提供搜索方式，后端也只按关键词�
   const res = await request.post(`${API}/search`, { data: { query: "黄昏", semantic: true, filter: {} } });
   const body = (await res.json()) as { data: { semantic: boolean } };
   expect(body.data.semantic).toBe(false);
+});
+
+test("没有 API key 时，侧栏和设置都指向 AI Studio 申请", async ({ page, request }) => {
+  await request.post(`${API}/save_settings`, { data: { settings: { ...DEFAULTS, semantic: true } } });
+  await openVault(page);
+  await expect(page.getByText("填入 Gemini API key 后才能按画面内容搜索")).toBeVisible();
+  await page.getByRole("button", { name: "打开设置", exact: true }).click();
+  await expect(page.getByTestId("settings")).toBeVisible();
+  await expect(page.getByLabel("Gemini API key")).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "去 AI Studio 申请" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
 });
 
 test("排序选择跨刷新保留", async ({ page }) => {

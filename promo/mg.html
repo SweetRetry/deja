@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/opsz.css" />
     <link rel="stylesheet" href="../node_modules/@fontsource/jetbrains-mono/400.css" />
     <!-- Built by scripts/make-mg-assets.mjs from a real vault: pictures, their
-         sources, and embeddinggemma-2's scores and map. -->
+         sources, and gemini-embedding-2's scores and map. -->
     <script src=".vault/manifest.js"></script>
     <style>
       /* One picture carries the film. It flashes by under a hash for a name,
@@ -332,7 +332,7 @@
       </svg>
       <div id="e-word" class="layer" style="left: 890px; top: 432px; font-size: 150px; font-weight: 600; letter-spacing: -0.045em; line-height: 1">Déjà</div>
       <div id="e-line" class="layer" style="left: 896px; top: 614px; font-size: 36px; letter-spacing: -0.01em">见过，就找得到。</div>
-      <div id="e-meta" class="layer" style="left: 896px; top: 676px; font-size: 19px; color: var(--subtle)">macOS · 完全本地 · embeddinggemma-2</div>
+      <div id="e-meta" class="layer" style="left: 896px; top: 676px; font-size: 19px; color: var(--subtle)">macOS · 文件夹即素材库 · gemini-embedding-2</div>
 
       <div id="mark" class="layer" style="left: 64px; top: 44px; font-size: 18px; font-weight: 500; color: var(--muted)">Déjà</div>
       <div id="wipe"></div>
@@ -454,7 +454,7 @@
         `└── <span class="dir">.deja/meta/</span>  每张图一份 <span class="em">.md</span>`,
       ];
 
-      // 3. The map: where embeddinggemma-2 puts each picture, flattened to two axes.
+      // 3. The map: where gemini-embedding-2 puts each picture, flattened to two axes.
       const MAP = { x: 300, y: 230, w: 1320, h: 600 };
       const THUMB_H = 96;
       const thumbs = ITEMS.map((item, i) => {

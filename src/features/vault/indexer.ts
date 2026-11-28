@@ -1,11 +1,10 @@
 // Background work for the open folder, each loop owned by one watch so it
 // starts and stops with exactly the state that allows it.
 import { toast } from "sonner";
-import { dispatch, session, watch } from "@/app/store";
+import { dispatch, watch } from "@/app/store";
 import { api } from "@/lib/bridge";
 import { humanError } from "@/lib/errors";
 import { shouldIndex } from "./machine";
-import { warmModel } from "./commands";
 
 const BATCH = 4;
 /** Back to back while files are waiting; a slow beat once a slice finds nothing. */
@@ -35,7 +34,8 @@ function indexLoop() {
               progress: { indexed: step.indexed, embedded: step.embedded, total: step.total, remaining: step.remaining },
               changed,
             });
-            if (step.modelError) dispatch({ type: "MODEL_FAILED" });
+            if (step.modelError) dispatch({ type: "MODEL_FAILED", failure: step.modelError });
+            else if (step.embeddedNow > 0) dispatch({ type: "MODEL_READY" });
             if (changed) gap = BUSY_GAP;
           } catch (problem) {
             if (stopped) return;
@@ -76,18 +76,7 @@ function dirtyPoll() {
   );
 }
 
-/** The model loads in its own process, only while semantic search is on. Its
- *  epoch in the machine replays the last search once it is warm. */
-function modelWarmup() {
-  return watch(
-    (s) => [s.vault.library?.root ?? null, s.vault.settings?.semantic ?? false] as const,
-    ([root, semantic]) => {
-      if (root && semantic && session().vault.model !== "ready") void warmModel();
-    },
-  );
-}
-
 export function startIndexing(): () => void {
-  const stops = [indexLoop(), dirtyPoll(), modelWarmup()];
+  const stops = [indexLoop(), dirtyPoll()];
   return () => stops.forEach((stop) => stop());
 }

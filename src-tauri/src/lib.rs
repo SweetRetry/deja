@@ -4,6 +4,7 @@ pub mod dupes;
 pub mod files;
 pub mod http;
 pub mod import;
+pub mod keychain;
 pub mod mcp;
 pub mod meta;
 pub mod model;
@@ -148,8 +149,8 @@ fn rescanned(engine: &mut Engine) -> Result<Value, String> {
   Ok(snapshot(engine, "name"))
 }
 
-/// Always absolute: thumbnail paths are handed to another process (the model
-/// sidecar) whose working directory is not ours.
+/// Always absolute: thumbnail paths go to the webview's asset protocol, and
+/// the keychain names the Gemini key by this path.
 pub fn data_dir() -> PathBuf {
   let raw = match std::env::var("DEJA_DATA_DIR") {
     Ok(dir) => PathBuf::from(dir),
@@ -339,7 +340,9 @@ pub fn dispatch(name: &str, args: &Value) -> Result<Value, String> {
     "undo_import" => undo_import(args),
     "set_scope" => set_scope(args),
     "take_dirty" => Ok(json!({ "dirty": DIRTY.swap(false, std::sync::atomic::Ordering::SeqCst) })),
-    "warm_model" => warm_model(),
+    "model_status" => Ok(json!({ "key": model::key_hint(), "failure": model::failure() })),
+    "set_key" => set_key(args),
+    "open_key_page" => open_key_page(),
     "settings" => serde_json::to_value(settings::get()).map_err(|e| e.to_string()),
     "mcp_status" => Ok(json!({ "running": mcp::running(), "url": mcp::url() })),
     "save_settings" => save_settings(args),
@@ -368,9 +371,8 @@ fn selfcheck_report(args: &Value) -> Result<Value, String> {
   Ok(json!({ "written": out }))
 }
 
-/// A model loaded under the old settings is stopped; the next search starts it
-/// with the new idle timeout. The dirty flag makes the frontend rescan, which
-/// picks up the embedding work semantic now owes.
+/// The dirty flag makes the frontend rescan, which picks up the embedding work
+/// semantic search now owes, or drops it.
 fn save_settings(args: &Value) -> Result<Value, String> {
   let (before, next) = settings::save(args)?;
   if next.mcp != before.mcp {
@@ -380,19 +382,22 @@ fn save_settings(args: &Value) -> Result<Value, String> {
       return Err(problem);
     }
   }
-  if !next.semantic || next.model_idle_secs != before.model_idle_secs {
-    model::stop();
-  }
   DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
   serde_json::to_value(next).map_err(|e| e.to_string())
 }
 
-fn warm_model() -> Result<Value, String> {
-  if !settings::get().semantic {
-    return Err("semantic search is off".into());
-  }
-  let ms = model::ensure_started(std::time::Duration::from_secs(180))?;
-  Ok(json!({ "ready": true, "warmMs": ms }))
+/// Stores the key and tries it once, so the settings pane can say at once
+/// whether it works. An empty key forgets the stored one.
+fn set_key(args: &Value) -> Result<Value, String> {
+  model::set_key(args.get("key").and_then(Value::as_str).unwrap_or_default())?;
+  let failure = model::gemini().and_then(|gemini| gemini.verify().err());
+  DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
+  Ok(json!({ "key": model::key_hint(), "failure": failure }))
+}
+
+fn open_key_page() -> Result<Value, String> {
+  std::process::Command::new("/usr/bin/open").arg(model::KEY_PAGE).spawn().map_err(|e| e.to_string())?;
+  Ok(json!({ "opened": model::KEY_PAGE }))
 }
 
 fn open_vault(args: &Value) -> Result<Value, String> {
@@ -776,54 +781,64 @@ fn save_meta(args: &Value) -> Result<Value, String> {
   })
 }
 
+/// Pictures per Gemini request while vectors are owed.
+const EMBED_BATCH: usize = 8;
+
+/// Up to EMBED_BATCH files that have a thumbnail and no vector yet. A file
+/// without a thumbnail cannot be embedded and would be picked forever.
+fn owed(engine: &Engine) -> Vec<model::Item> {
+  let thumbs: BTreeMap<String, String> = engine
+    .files
+    .iter()
+    .filter_map(|file| Some((file.rel_path.clone(), engine.computed.get(&file.rel_path)?.thumb_path.clone()?)))
+    .collect();
+  let paths: Vec<String> = thumbs.keys().cloned().collect();
+  engine
+    .vectors
+    .missing(&paths, EMBED_BATCH)
+    .into_iter()
+    .map(|rel| model::Item::Image { image: PathBuf::from(&thumbs[&rel]), id: rel })
+    .collect()
+}
+
 /// One slice of background work: derive thumbnails and analysis for `batch`
-/// files, then embed whatever still has no vector. The frontend calls this in a
-/// loop and stops calling it to pause.
+/// files, then embed what still has no vector. Gemini is asked outside the
+/// engine lock, so a search never waits on the network for the indexer. The
+/// frontend calls this in a loop and stops calling it to pause.
 fn index_slice(args: &Value) -> Result<Value, String> {
   let batch = args.get("batch").and_then(Value::as_u64).unwrap_or(2) as usize;
-  let model_ready = settings::get().semantic && model::ready_or_restart();
-  with_engine(|engine| {
+  let gemini = model::gemini();
+  let (root, derived_now, items) = with_engine(|engine| {
     let todo: Vec<scan::RawFile> = engine.files.iter().filter(|f| !derived(engine, f)).take(batch).cloned().collect();
     for file in &todo {
       let computed = thumb::build(&engine.cache_dir, file);
       engine.computed.insert(file.rel_path.clone(), computed);
     }
+    if !todo.is_empty() {
+      save_cache(&engine.cache_dir, &engine.computed);
+    }
+    let items = if gemini.is_some() { owed(engine) } else { Vec::new() };
+    Ok((engine.root.clone(), todo.len(), items))
+  })?;
 
+  let (rows, failure) = match &gemini {
+    Some(gemini) if !items.is_empty() => match gemini.embed(&items) {
+      Ok(rows) => (rows, None),
+      Err(failure) => (Vec::new(), Some(failure)),
+    },
+    _ => (Vec::new(), None),
+  };
+
+  with_engine(|engine| {
+    // The folder may have closed, or the files moved, while Gemini answered.
     let mut embedded_now = 0usize;
-    let mut embed_error: Option<String> = None;
-    if model_ready {
-      // Only files with a thumbnail can be embedded; the rest would be retried forever.
-      let thumbs: BTreeMap<String, String> = engine
-        .files
-        .iter()
-        .filter_map(|file| {
-          let thumb = engine.computed.get(&file.rel_path)?.thumb_path.clone()?;
-          Some((file.rel_path.clone(), thumb))
-        })
-        .collect();
-      let paths: Vec<String> = thumbs.keys().cloned().collect();
-      let items: Vec<model::Item> = engine
-        .vectors
-        .missing(&paths, batch.max(1))
-        .into_iter()
-        .map(|rel| model::Item::Image { image: thumbs[&rel].clone(), id: rel })
-        .collect();
-      for chunk in items.chunks(8) {
-        match model::embed(chunk) {
-          Ok(rows) => {
-            for (rel, vector) in rows {
-              if engine.vectors.insert(&rel, &vector).is_ok() {
-                embedded_now += 1;
-              }
-            }
-          }
-          Err(error) => embed_error = Some(error),
+    if engine.root == root {
+      let present: std::collections::HashSet<&str> = engine.files.iter().map(|f| f.rel_path.as_str()).collect();
+      for (rel, vector) in &rows {
+        if present.contains(rel.as_str()) && engine.vectors.insert(rel, vector).is_ok() {
+          embedded_now += 1;
         }
       }
-    }
-
-    if !todo.is_empty() || embedded_now > 0 {
-      save_cache(&engine.cache_dir, &engine.computed);
     }
     let progress = progress(engine);
     Ok(json!({
@@ -831,9 +846,9 @@ fn index_slice(args: &Value) -> Result<Value, String> {
       "embedded": progress.embedded,
       "total": progress.total,
       "remaining": progress.remaining,
-      "derived": todo.len(),
+      "derived": derived_now,
       "embeddedNow": embedded_now,
-      "modelError": embed_error,
+      "modelError": failure,
     }))
   })
 }

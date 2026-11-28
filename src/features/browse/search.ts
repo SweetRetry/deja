@@ -1,4 +1,4 @@
-// Searches whenever an input, the files or the model change. Input changes
+// Searches whenever an input, the files or Gemini's readiness change. Input changes
 // are what the user asked for and dim the wall while they run; the rest swap
 // results in place.
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import { RANKING_KEY, SORT_KEY, dispatch, session, watch, type Session } from "@
 import { api } from "@/lib/bridge";
 import { humanError } from "@/lib/errors";
 import { writeStored } from "@/lib/storage";
+import { semanticOn } from "@/features/vault/machine";
 import { classify, type SearchInputs } from "./search-intent";
 
 const DEBOUNCE = 160;
@@ -16,6 +17,8 @@ async function search(quiet: boolean) {
   try {
     const response = await api.search(query, filter, sort, ranking === "semantic");
     dispatch({ type: "RESULTS", request, response });
+    if (response.modelError) dispatch({ type: "MODEL_FAILED", failure: response.modelError });
+    else if (response.semantic) dispatch({ type: "MODEL_READY" });
   } catch (problem) {
     dispatch({ type: "SEARCH_FAILED", request });
     if (session().browse.request === request) toast.error(humanError(problem), { id: "search" });
@@ -50,7 +53,7 @@ const selectInputs = (s: Session) =>
     s.browse.filter,
     s.browse.sort,
     s.browse.ranking,
-    s.vault.settings?.semantic ?? false,
+    semanticOn(s.vault),
     s.vault.modelEpoch,
     s.vault.revision,
   ] as const;

@@ -1,8 +1,8 @@
 // A Model Context Protocol server over Streamable HTTP, so an agent on this
 // machine (Claude Code, Cursor, anything that speaks MCP) can search the open
 // vault, look at a file, and tag it. It lives inside the app rather than in a
-// separate process so it shares the one engine and the one model: a second
-// process would load another gigabyte of model and race the app on the cache.
+// separate process so it shares the one engine: a second process would race
+// the app on the cache and the vector store.
 //
 // Only POST with a JSON reply is offered; there is nothing for the server to
 // push, so no SSE stream and no session. It listens on loopback alone and
@@ -270,7 +270,7 @@ fn vault_info() -> Result<Value, String> {
       "files": progress.total,
       "indexed": progress.indexed,
       "embedded": progress.embedded,
-      "semanticSearch": crate::settings::get().semantic,
+      "semanticSearch": crate::model::gemini().is_some(),
       "folders": crate::folders_of(&engine.files, &engine.dirs),
       "tags": tags,
     }))

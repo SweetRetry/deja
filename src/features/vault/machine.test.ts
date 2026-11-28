@@ -107,22 +107,43 @@ test("a late open result cannot land after close", () => {
   assert.equal(late.library, null);
 });
 
-test("model ready re-arms the search in any phase, including paused", () => {
-  const paused = run([{ type: "OPEN", path: "/v" }, opened, { type: "PAUSE" }]);
-  const warm = reduceVault(paused, { type: "MODEL_READY" });
-  assert.equal(warm.model, "ready");
-  assert.equal(warm.modelEpoch, 1);
-  assert.equal(warm.phase, "paused", "warming the model does not resume indexing");
-  assert.equal(reduceVault(warm, { type: "MODEL_READY" }).modelEpoch, 1, "the epoch bumps once");
+test("gemini turning ready re-arms the search in any phase, including paused", () => {
+  const paused = run([{ type: "OPEN", path: "/v" }, opened, { type: "PAUSE" }, { type: "MODEL_LOADED", status: { key: "x7Qa", failure: null } }]);
+  assert.deepEqual(paused.model, { key: "x7Qa", health: "unknown" }, "a stored key is not yet a working one");
+  const working = reduceVault(paused, { type: "MODEL_READY" });
+  assert.deepEqual(working.model, { key: "x7Qa", health: "ready" });
+  assert.equal(working.modelEpoch, 1);
+  assert.equal(working.phase, "paused", "gemini answering does not resume indexing");
+  assert.equal(reduceVault(working, { type: "MODEL_READY" }).modelEpoch, 1, "the epoch bumps once");
 });
 
-test("close clears the folder but keeps a warm model and the settings", () => {
-  const settings = { semantic: true, modelIdleSecs: 60, mcp: false };
-  const closed = run([{ type: "SETTINGS", settings }, { type: "MODEL_READY" }, { type: "CLOSE" }], ready);
+test("a spent quota, then vectors again, replays the search once more", () => {
+  const working = run([{ type: "MODEL_LOADED", status: { key: "x7Qa", failure: null } }, { type: "MODEL_READY" }], ready);
+  const spent = reduceVault(working, { type: "MODEL_FAILED", failure: "quota" });
+  assert.deepEqual(spent.model, { key: "x7Qa", health: "quota" });
+  assert.equal(reduceVault(spent, { type: "MODEL_READY" }).modelEpoch, working.modelEpoch + 1);
+});
+
+test("a key that gemini refuses stays refused; a forgotten key is unknown", () => {
+  const refused = reduceVault(ready, { type: "KEY_SET", status: { key: "bad1", failure: "badKey" } });
+  assert.deepEqual(refused.model, { key: "bad1", health: "badKey" });
+  assert.equal(refused.modelEpoch, ready.modelEpoch);
+  const taken = reduceVault(refused, { type: "KEY_SET", status: { key: "good", failure: null } });
+  assert.deepEqual(taken.model, { key: "good", health: "ready" });
+  assert.equal(taken.modelEpoch, ready.modelEpoch + 1);
+  assert.deepEqual(reduceVault(taken, { type: "KEY_SET", status: { key: null, failure: null } }).model, { key: null, health: "unknown" });
+});
+
+test("close clears the folder but keeps gemini's state and the settings", () => {
+  const settings = { semantic: true, mcp: false };
+  const closed = run(
+    [{ type: "SETTINGS", settings }, { type: "KEY_SET", status: { key: "x7Qa", failure: null } }, { type: "CLOSE" }],
+    ready,
+  );
   assert.equal(closed.phase, "idle");
   assert.equal(closed.library, null);
   assert.equal(closed.progress.total, 0);
-  assert.equal(closed.model, "ready");
+  assert.deepEqual(closed.model, { key: "x7Qa", health: "ready" });
   assert.deepEqual(closed.settings, settings);
 });
 
@@ -236,7 +257,7 @@ test("a search answer adds fresh entries without dropping the files it did not l
   const answered = reduceVault(ready, {
     type: "RESULTS",
     request: 0,
-    response: { entries: [entry("a.jpg", { rating: 2 })], scores: {}, colorCounts: [], semantic: false, tookMs: 0 },
+    response: { entries: [entry("a.jpg", { rating: 2 })], scores: {}, colorCounts: [], semantic: false, modelError: null, tookMs: 0 },
   });
   assert.equal(answered.library?.byPath["a.jpg"]?.rating, 2);
   assert.deepEqual(paths(answered), ["a.jpg", "b.jpg", "p/c.jpg", "p/q/d.jpg"]);

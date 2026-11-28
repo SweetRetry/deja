@@ -2,7 +2,7 @@
 // an async result landing in a state that no longer existed. Here each event
 // declares which phases accept it, so a stale response is dropped instead of
 // overwriting the present.
-import type { AppSettings, Entry, EntryMeta, Scope, VaultView } from "../../lib/types.ts";
+import type { AppSettings, Entry, EntryMeta, ModelFailure, ModelStatus, Scope, VaultView } from "../../lib/types.ts";
 import type { Progress, SessionEvent } from "./events.ts";
 
 export type Phase =
@@ -16,7 +16,10 @@ export type Phase =
   | "paused"
   | "failed";
 
-export type ModelState = "unknown" | "warming" | "ready" | "failed";
+/** The Gemini side. `key` is the stored key's last four characters: undefined
+ *  until the backend answers, null when none is stored. `health` is what the
+ *  last call said; unknown until one is made. */
+export type Model = { key: string | null | undefined; health: "unknown" | "ready" | ModelFailure };
 
 type IndexPhase = Extract<Phase, "deriving" | "embedding">;
 
@@ -43,14 +46,14 @@ export type VaultState = {
   path: string | null;
   library: Library | null;
   progress: Progress;
-  model: ModelState;
-  /** Bumped when the model turns ready, so the last search can be replayed. */
+  model: Model;
+  /** Bumped when Gemini turns ready, so the last search can be replayed. */
   modelEpoch: number;
   /** Bumped whenever the files behind the current results changed. */
   revision: number;
   /** Why the last open failed, worded by the backend. */
   error: string | null;
-  /** Null until the backend answers, so nothing starts the model on a guess. */
+  /** Null until the backend answers. */
   settings: AppSettings | null;
   saving: Record<string, Saving>;
 };
@@ -63,7 +66,7 @@ export const initialVault: VaultState = {
   path: null,
   library: null,
   progress: noProgress,
-  model: "unknown",
+  model: { key: undefined, health: "unknown" },
   modelEpoch: 0,
   revision: 0,
   error: null,
@@ -118,6 +121,22 @@ function libraryOf(view: VaultView, saving: Record<string, Saving>, previous: Li
   };
 }
 
+/** Whether a query is ranked by picture content: switched on, with a key to ask Gemini with. */
+export function semanticOn(vault: Pick<VaultState, "settings" | "model">): boolean {
+  return Boolean(vault.settings?.semantic && vault.model.key);
+}
+
+/** Moves health; turning ready bumps the epoch so the last search replays. */
+function withHealth(vault: VaultState, key: string | null | undefined, health: Model["health"]): VaultState {
+  if (vault.model.key === key && vault.model.health === health) return vault;
+  const epoch = health === "ready" && vault.model.health !== "ready" ? vault.modelEpoch + 1 : vault.modelEpoch;
+  return { ...vault, model: { key, health }, modelEpoch: epoch };
+}
+
+function healthOf({ failure }: ModelStatus, tried: boolean): Model["health"] {
+  return failure ?? (tried ? "ready" : "unknown");
+}
+
 /** Only these phases may run a slice; everything else drops the tick. */
 export function shouldIndex(vault: VaultState): boolean {
   return vault.phase === "deriving" || vault.phase === "embedding";
@@ -148,7 +167,7 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
       return { ...vault, phase: "failed", error: event.error, path: null, library: null };
 
     case "CLOSE":
-      // The model process and the settings outlive the folder.
+      // Gemini's state and the settings outlive the folder.
       return { ...initialVault, model: vault.model, modelEpoch: vault.modelEpoch, settings: vault.settings };
 
     case "RESCANNED":
@@ -190,17 +209,17 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
       if (vault.phase !== "paused") return vault;
       return { ...vault, phase: vault.pausedFrom ?? "deriving", pausedFrom: null };
 
-    case "MODEL_WARMING":
-      if (vault.model === "ready" || vault.model === "warming") return vault;
-      return { ...vault, model: "warming" };
+    case "MODEL_LOADED":
+      return withHealth(vault, event.status.key, healthOf(event.status, false));
+
+    case "KEY_SET":
+      return withHealth(vault, event.status.key, event.status.key ? healthOf(event.status, true) : "unknown");
 
     case "MODEL_READY":
-      if (vault.model === "ready") return vault;
-      return { ...vault, model: "ready", modelEpoch: vault.modelEpoch + 1 };
+      return withHealth(vault, vault.model.key, "ready");
 
     case "MODEL_FAILED":
-      if (vault.model === "ready" || vault.model === "failed") return vault;
-      return { ...vault, model: "failed" };
+      return withHealth(vault, vault.model.key, event.failure);
 
     case "SETTINGS":
       return { ...vault, settings: event.settings };

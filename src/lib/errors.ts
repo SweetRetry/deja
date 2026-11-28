@@ -1,3 +1,5 @@
+import type { ModelFailure } from "./types";
+
 export const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
 
 /** Backend messages are English and internal; the UI says what happened and what to do next. */
@@ -14,7 +16,16 @@ export function humanError(problem: unknown): string {
   if (message.includes("is taken")) return "端口已被其他程序占用，MCP 未能开启。";
   if (message.includes("clipboard")) return "没能写入剪贴板，请重试。";
   if (message.includes("already exists")) return "这里已有同名的文件夹或文件，换个名称试试。";
-  if (message.toLowerCase().includes("model") || message.includes("sidecar"))
-    return "语义模型启动失败，搜索仅匹配文件名、标签与备注。";
+  if (message.includes("api key is malformed")) return "API key 格式不对，请从 AI Studio 完整拷贝。";
+  if (message.includes("keychain")) return "没能把 API key 存入钥匙串，请重试。";
   return "操作未完成，请重试。";
 }
+
+/** What each Gemini failure means for the user, and what happens next. */
+export const MODEL_FAILURE_TEXT: Record<ModelFailure, string> = {
+  badKey: "Gemini 不接受这个 API key，请在设置中换一个。",
+  region: "当前网络所在地区无法使用 Gemini API，换个网络后自动继续。",
+  quota: "Gemini 免费额度暂时用完，稍后自动继续。",
+  unreachable: "暂时连不上 Gemini，网络恢复后自动继续。",
+  rejected: "Gemini 拒绝了这次请求，稍后自动重试。",
+};

@@ -6,7 +6,9 @@ import { openFolder } from "./helpers";
 // Skipped in the normal run: `npm run shots` builds demo/素材库 and starts vite
 // with DEJA_SHOTS_VAULT, so /vault/… serves that folder.
 const DIR = process.env.SHOTS_DIR;
+const KEY = process.env.GEMINI_API_KEY;
 test.skip(!DIR, "set SHOTS_DIR (npm run shots)");
+test.skip(!KEY, "set GEMINI_API_KEY: the search shot needs Gemini");
 
 const VAULT = process.env.DEJA_DEMO_ROOT || "demo/素材库";
 /** The one file the shots hold on: it has tags, a rating and a note. */
@@ -37,9 +39,11 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${DIR}/${name}.png` });
 }
 
-test("README pictures", async ({ page }) => {
+test("README pictures", async ({ page, request }) => {
   test.setTimeout(600_000);
   expect(existsSync(VAULT), `run npm run demo first: ${VAULT}`).toBe(true);
+  const stored = await request.post("/api/set_key", { data: { key: KEY } });
+  expect(((await stored.json()) as { data: { failure: string | null } }).data.failure).toBeNull();
 
   await page.goto("/");
   await page.getByRole("button", { name: "打开文件夹", exact: true }).waitFor();

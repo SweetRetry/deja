@@ -8,6 +8,12 @@ use std::sync::Once;
 
 pub const DIM: usize = crate::model::DIM;
 
+/// Vectors from another model, or another width, are not comparable with
+/// today's queries; a store built for a different space starts empty.
+fn space() -> String {
+  format!("{}@{DIM}", crate::model::MODEL)
+}
+
 static LOAD_EXTENSION: Once = Once::new();
 
 fn load_extension() {
@@ -36,21 +42,24 @@ impl Vectors {
       std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let conn = Connection::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    // user_version records the vector width. Vectors of another width cannot be
-    // compared with today's queries, so they are dropped and re-embedded.
-    let stored: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0)).map_err(|e| e.to_string())?;
-    if stored != DIM as i64 {
-      conn.execute_batch("DROP TABLE IF EXISTS image_vectors;").map_err(|e| format!("schema: {e}"))?;
+    conn
+      .execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT NOT NULL);")
+      .map_err(|e| format!("schema: {e}"))?;
+    let stored: Option<String> =
+      conn.query_row("SELECT value FROM store WHERE key = 'space'", [], |row| row.get(0)).ok();
+    if stored.as_deref() != Some(space().as_str()) {
+      conn
+        .execute_batch("DROP TABLE IF EXISTS image_vectors; DROP TABLE IF EXISTS entries;")
+        .map_err(|e| format!("schema: {e}"))?;
     }
-    // text_vectors held filename text; search never reads it any more.
     conn
       .execute_batch(&format!(
-        "PRAGMA journal_mode=WAL;
-         PRAGMA user_version={DIM};
-         CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, rel_path TEXT UNIQUE NOT NULL);
-         DROP TABLE IF EXISTS text_vectors;
+        "CREATE TABLE IF NOT EXISTS entries (id INTEGER PRIMARY KEY, rel_path TEXT UNIQUE NOT NULL);
          CREATE VIRTUAL TABLE IF NOT EXISTS image_vectors USING vec0(embedding float[{DIM}] distance_metric=cosine);"
       ))
+      .map_err(|e| format!("schema: {e}"))?;
+    conn
+      .execute("INSERT OR REPLACE INTO store (key, value) VALUES ('space', ?1)", params![space()])
       .map_err(|e| format!("schema: {e}"))?;
     Ok(Self { conn })
   }
@@ -230,53 +239,32 @@ mod tests {
   }
 
   #[test]
-  fn opening_an_old_store_drops_the_text_table() {
-    let path = temp_db("migrate");
-    {
-      load_extension();
-      let conn = Connection::open(&path).expect("open raw");
-      conn
-        .execute_batch(&format!(
-          "CREATE VIRTUAL TABLE text_vectors USING vec0(embedding float[{DIM}] distance_metric=cosine);"
-        ))
-        .expect("old schema");
-    }
-    let store = Vectors::open(&path).expect("open store");
-    let tables: i64 = store
-      .conn
-      .query_row("SELECT count(*) FROM sqlite_master WHERE name = 'text_vectors'", [], |row| row.get(0))
-      .expect("count");
-    assert_eq!(tables, 0);
-
-    let _ = std::fs::remove_file(&path);
-  }
-
-  #[test]
-  fn vectors_of_another_width_are_dropped_on_open() {
-    let path = temp_db("width");
+  fn a_store_from_another_model_starts_empty() {
+    let path = temp_db("space");
     {
       load_extension();
       let conn = Connection::open(&path).expect("open raw");
       conn
         .execute_batch(
-          "PRAGMA user_version=256;
+          "CREATE TABLE store (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+           INSERT INTO store VALUES ('space', 'embeddinggemma-2@512');
            CREATE TABLE entries (id INTEGER PRIMARY KEY, rel_path TEXT UNIQUE NOT NULL);
-           CREATE VIRTUAL TABLE image_vectors USING vec0(embedding float[256] distance_metric=cosine);
+           CREATE VIRTUAL TABLE image_vectors USING vec0(embedding float[512] distance_metric=cosine);
            INSERT INTO entries (id, rel_path) VALUES (1, 'old.png');",
         )
-        .expect("old schema");
-      let mut old = vec![0.0f32; 256];
+        .expect("old store");
+      let mut old = vec![0.0f32; 512];
       old[0] = 1.0;
       conn
         .execute("INSERT INTO image_vectors (rowid, embedding) VALUES (1, ?1)", params![vector_blob(&old)])
         .expect("old row");
     }
     let store = Vectors::open(&path).expect("open store");
-    assert_eq!(store.count(), 0, "256-wide vectors are gone");
-    store.insert("new.png", &axis(0)).expect("a current-width vector fits");
-    assert_eq!(store.count(), 1);
+    assert_eq!(store.count(), 0, "vectors from another model are gone");
+    assert!(!store.has("old.png"));
+    store.insert("new.png", &axis(0)).expect("a vector of today's width fits");
     drop(store);
-    assert_eq!(Vectors::open(&path).expect("reopen").count(), 1, "same width survives a reopen");
+    assert_eq!(Vectors::open(&path).expect("reopen").count(), 1, "the same space survives a reopen");
 
     let _ = std::fs::remove_file(&path);
   }

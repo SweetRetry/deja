@@ -13,17 +13,6 @@ async function openVault(page: Page) {
 
 /** Ranking must be deterministic here, so the keyword list is the one asserted.
  *  While there is a query the filter panel offers the ranking instead of the sort. */
-async function useKeywordRanking(page: Page) {
-  await openPanel(page);
-  await page.getByRole("button", { name: "关键词", exact: true }).click();
-  await expect(page.getByRole("button", { name: "关键词", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Escape");
-}
-
-async function openPanel(page: Page) {
-  await page.getByTestId("center").getByRole("button", { name: "筛选", exact: true }).click();
-}
-
 async function selectImage(page: Page, relPath: string) {
   await page.goto("/");
   await expect(page.getByTestId("thumb").first()).toBeVisible();
@@ -57,7 +46,6 @@ test("打开文件夹后三栏同时出现，缩略图墙有素材", async ({ pa
 test("中文搜索命中文件名与标签", async ({ page }) => {
   await openVault(page);
   await page.getByLabel("搜索素材").fill("黄昏");
-  await useKeywordRanking(page);
   await expect(page.getByTestId("thumb")).toHaveCount(3);
   await expect(page.getByTestId("thumb").first()).toHaveAttribute(
     "data-rel-path",

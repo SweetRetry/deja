@@ -9,17 +9,16 @@ use std::sync::Mutex;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-  /// Off: no model process and no vectors; search matches names, tags and notes.
+  /// Off: nothing goes to Gemini and no vectors are owed; search matches names,
+  /// tags and notes.
   pub semantic: bool,
-  /// Seconds the model stays loaded with nothing to do; 0 keeps it loaded.
-  pub model_idle_secs: u64,
   /// On: the MCP server listens on loopback while the app runs.
   pub mcp: bool,
 }
 
 impl Default for Settings {
   fn default() -> Self {
-    Settings { semantic: true, model_idle_secs: 300, mcp: false }
+    Settings { semantic: true, mcp: false }
   }
 }
 
@@ -41,8 +40,7 @@ pub fn get() -> Settings {
     .clone()
 }
 
-/// Returns the settings before and after, so the caller can undo what the
-/// old ones started (a model loaded with another idle timeout).
+/// Returns the settings before and after, so the caller can act on what changed.
 pub fn save(args: &Value) -> Result<(Settings, Settings), String> {
   let next: Settings = serde_json::from_value(args.get("settings").cloned().unwrap_or_default())
     .map_err(|e| format!("settings are malformed: {e}"))?;
@@ -57,12 +55,6 @@ pub fn save(args: &Value) -> Result<(Settings, Settings), String> {
 #[cfg(test)]
 mod tests {
   use super::*;
-
-  #[test]
-  fn an_old_file_with_ignored_folders_still_loads() {
-    let parsed: Settings = serde_json::from_str(r#"{"semantic":false,"modelIdleSecs":60,"ignored":["x"]}"#).unwrap();
-    assert_eq!(parsed, Settings { semantic: false, model_idle_secs: 60, mcp: false });
-  }
 
   #[test]
   fn missing_fields_take_defaults() {

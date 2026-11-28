@@ -140,7 +140,7 @@ test("侧栏新建文件夹，空文件夹可在侧栏隐藏", async ({ page }) 
   expect(statSync(join(vault.path, "海报/旧稿")).isDirectory()).toBe(true);
 
   // The setting and the sidebar menu are one switch.
-  await page.getByRole("button", { name: "设置" }).click();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
   const settings = page.getByTestId("settings");
   const empty = settings.getByRole("group", { name: "空文件夹" });
   await expect(empty.getByRole("button", { name: "隐藏" })).toHaveAttribute("aria-pressed", "true");

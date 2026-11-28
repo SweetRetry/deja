@@ -52,9 +52,14 @@ export type VaultView = {
   remaining: number;
 };
 
-/** What the backend acts on: the model process. It lives in settings.json
- *  under the app's data dir (settings.rs). */
-export type AppSettings = { semantic: boolean; modelIdleSecs: number; mcp: boolean };
+/** App-wide choices, in settings.json under the app's data dir (settings.rs). */
+export type AppSettings = { semantic: boolean; mcp: boolean };
+
+/** Why Gemini gave no vectors (model.rs Failure). Each holds calls back for a while. */
+export type ModelFailure = "badKey" | "region" | "quota" | "unreachable" | "rejected";
+
+/** The stored key's last four characters, null when none is stored, and the failure still holding calls back. */
+export type ModelStatus = { key: string | null; failure: ModelFailure | null };
 
 export type Sort = "name" | "modified" | "size" | "rating";
 
@@ -82,6 +87,7 @@ export type SearchResponse = {
   /** Files each COLOR_PRESETS swatch would leave, given the other filters. */
   colorCounts: number[];
   semantic: boolean;
+  modelError: ModelFailure | null;
   tookMs: number;
 };
 
@@ -92,7 +98,7 @@ export type IndexProgress = {
   remaining: number;
   derived: number;
   embeddedNow: number;
-  modelError: string | null;
+  modelError: ModelFailure | null;
 };
 
 /** Copies of one picture, the one to keep first. `exact` when every copy has the same bytes. */

@@ -35,14 +35,25 @@ export function setPaused(paused: boolean) {
   dispatch({ type: paused ? "PAUSE" : "RESUME" });
 }
 
-export async function warmModel() {
-  dispatch({ type: "MODEL_WARMING" });
+export async function loadModel() {
   try {
-    await api.warmModel();
-    dispatch({ type: "MODEL_READY" });
+    dispatch({ type: "MODEL_LOADED", status: await api.modelStatus() });
   } catch {
-    dispatch({ type: "MODEL_FAILED" });
+    /* the key row keeps waiting */
   }
+}
+
+/** Stores the key, or forgets it when empty; the answer says whether Gemini took it. */
+export async function setKey(key: string) {
+  try {
+    dispatch({ type: "KEY_SET", status: await api.setKey(key) });
+  } catch (problem) {
+    toast.error(humanError(problem));
+  }
+}
+
+export function openKeyPage() {
+  api.openKeyPage().catch((problem) => toast.error(humanError(problem)));
 }
 
 export async function loadSettings() {

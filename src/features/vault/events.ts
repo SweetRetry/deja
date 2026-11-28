@@ -3,6 +3,8 @@
 // async answer that lands after the state it was asked for is dropped.
 import type {
   AppSettings,
+  ModelFailure,
+  ModelStatus,
   DuplicateGroup,
   Entry,
   EntryMeta,
@@ -26,13 +28,17 @@ export type SessionEvent =
   | { type: "SCOPED"; view: VaultView }
   /** The folder changed on disk (Finder, an import, an undo). `select` picks a file in it. */
   | { type: "RESCANNED"; view: VaultView; select?: string }
-  // Background indexing and the model process
+  // Background indexing and Gemini
   | { type: "SLICE"; progress: Progress; changed: boolean }
   | { type: "PAUSE" }
   | { type: "RESUME" }
-  | { type: "MODEL_WARMING" }
+  /** What the backend holds at launch: the key's hint, and a failure still holding calls back. */
+  | { type: "MODEL_LOADED"; status: ModelStatus }
+  /** A key was stored or forgotten, and tried once. */
+  | { type: "KEY_SET"; status: ModelStatus }
+  /** A call to Gemini returned vectors. */
   | { type: "MODEL_READY" }
-  | { type: "MODEL_FAILED" }
+  | { type: "MODEL_FAILED"; failure: ModelFailure }
   | { type: "SETTINGS"; settings: AppSettings }
   // Metadata edits: applied at once, confirmed or reverted when the write answers
   | { type: "META_EDITED"; relPath: string; meta: EntryMeta }

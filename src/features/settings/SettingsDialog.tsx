@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { toast } from "sonner";
 import { GearSixIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
-import { saveSettings } from "@/features/vault/commands";
+import { openKeyPage, saveSettings, setKey } from "@/features/vault/commands";
+import type { Model } from "@/features/vault/machine";
 import { api } from "@/lib/bridge";
-import { humanError } from "@/lib/errors";
+import { MODEL_FAILURE_TEXT, humanError } from "@/lib/errors";
 import { useHotkey } from "@/lib/use-hotkey";
 import type { AppSettings } from "@/lib/types";
 import {
@@ -52,23 +55,16 @@ const BELOW: { label: string; value: BelowMatch }[] = [
   { label: "隐藏", value: "hide" },
 ];
 
-const IDLE = [
-  { label: "1 分钟", value: 60 },
-  { label: "5 分钟", value: 300 },
-  { label: "30 分钟", value: 1800 },
-  { label: "不释放", value: 0 },
-];
-
 /** A label on the left and its control on the right; the hint, when there is
  *  one, runs under both so a long sentence never squeezes the control. */
-function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 py-2">
       <div className="flex min-h-8 items-center justify-between gap-6">
         <span className="text-sm text-foreground">{label}</span>
         {children}
       </div>
-      {hint ? <p className="text-xs text-subtle-foreground">{hint}</p> : null}
+      {hint ? <div className="text-xs text-subtle-foreground">{hint}</div> : null}
     </div>
   );
 }
@@ -157,6 +153,71 @@ function MatchRows() {
   );
 }
 
+function keyHint(model: Model, checking: boolean): string {
+  if (checking) return "正在向 Gemini 验证…";
+  if (!model.key) return "在 Google AI Studio 免费申请一个 key，粘贴到这里。key 存在本机钥匙串里。";
+  if (model.health === "ready") return `可用。尾号 ${model.key}，存在本机钥匙串里。`;
+  if (model.health === "unknown") return `尾号 ${model.key}，存在本机钥匙串里。`;
+  return MODEL_FAILURE_TEXT[model.health];
+}
+
+/** Paste, save, and hear back from Gemini at once. The stored key never comes
+ *  back to the page; only its last four characters do. */
+function KeyRow() {
+  const model = useSession((s) => s.vault.model);
+  const [draft, setDraft] = useState("");
+  const [checking, setChecking] = useState(false);
+  const store = async (key: string) => {
+    setChecking(true);
+    await setKey(key);
+    setChecking(false);
+    setDraft("");
+  };
+  const replacing = draft.trim().length > 0;
+  return (
+    <Row
+      label="Gemini API key"
+      hint={
+        <span className="flex items-center gap-2">
+          {keyHint(model, checking)}
+          {!model.key || model.health === "badKey" ? (
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={openKeyPage}>
+              去 AI Studio 申请
+            </Button>
+          ) : null}
+        </span>
+      }
+    >
+      <form
+        className="flex w-64 items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void store(replacing ? draft : "");
+        }}
+      >
+        <Input
+          type="password"
+          aria-label="Gemini API key"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={model.key ? `已保存，尾号 ${model.key}` : "粘贴 API key"}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        {replacing || !model.key ? (
+          <Button type="submit" variant="secondary" size="sm" disabled={!replacing || checking}>
+            保存
+          </Button>
+        ) : (
+          <Button type="submit" variant="ghost" size="sm" disabled={checking}>
+            移除
+          </Button>
+        )}
+      </form>
+    </Row>
+  );
+}
+
 function SemanticSection({ settings }: { settings: AppSettings }) {
   return (
     <Section title="语义搜索">
@@ -164,8 +225,8 @@ function SemanticSection({ settings }: { settings: AppSettings }) {
         label="按画面内容搜索"
         hint={
           settings.semantic
-            ? "语义模型在独立进程中运行，加载后占用约 0.8 至 1.2 GB 内存。"
-            : "已关闭。不加载语义模型，搜索仅匹配文件名、标签与备注。"
+            ? "缩略图和搜索词会发给 Google Gemini 生成向量。免费额度下，Google 可能用这些内容改进其产品。"
+            : "已关闭。不调用 Gemini，搜索仅匹配文件名、标签与备注。"
         }
       >
         <Segmented
@@ -175,17 +236,8 @@ function SemanticSection({ settings }: { settings: AppSettings }) {
           onChange={(semantic) => saveSettings({ ...settings, semantic })}
         />
       </Row>
+      {settings.semantic ? <KeyRow /> : null}
       {settings.semantic ? <MatchRows /> : null}
-      {settings.semantic ? (
-        <Row label="空闲后释放模型" hint="释放后再次搜索，需等待约 3 秒重新加载。">
-          <Segmented
-            label="空闲后释放模型"
-            options={IDLE}
-            value={settings.modelIdleSecs}
-            onChange={(modelIdleSecs) => saveSettings({ ...settings, modelIdleSecs })}
-          />
-        </Row>
-      ) : null}
     </Section>
   );
 }
@@ -241,10 +293,14 @@ function McpSection({ settings }: { settings: AppSettings }) {
   );
 }
 
-/** Set-and-forget decisions: how the window looks and what the model may
- *  cost. Every change applies at once. */
+const useOpen = create<{ open: boolean }>(() => ({ open: false }));
+const setOpen = (open: boolean) => useOpen.setState({ open });
+export const openSettings = () => setOpen(true);
+
+/** Set-and-forget decisions: how the window looks, and whether pictures go to
+ *  Gemini. Every change applies at once. */
 export function SettingsDialog() {
-  const [open, setOpen] = useState(false);
+  const open = useOpen((s) => s.open);
   // Null until the backend answers; the sections that need it wait.
   const settings = useSession((s) => s.vault.settings);
   // Focus lands on the body, not on the first switch, so opening draws no ring

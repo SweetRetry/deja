@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { RollingNumber } from "@/components/ui/rolling-number";
 import { StatusDot } from "@/components/ui/status-dot";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { setPaused, warmModel } from "@/features/vault/commands";
+import { openSettings } from "@/features/settings/SettingsDialog";
+import { setPaused } from "@/features/vault/commands";
 import { indexStatus } from "./index-status";
 
 function useStatus() {
@@ -27,8 +28,8 @@ export function IndexStatus() {
 
   const pauseLabel = status.paused ? "继续索引" : "暂停索引";
   // A passing hint rides on the label, so the footer never changes height; only
-  // a failure that needs a click gets its own line (IndexNotice).
-  const hint = status.notice && !status.notice.retry ? status.notice.text : null;
+  // what the user must fix in the settings gets its own line (IndexNotice).
+  const hint = status.notice && !status.notice.settings ? status.notice.text : null;
   const label = (
     <span className="min-w-0 flex-1 truncate" data-testid="index-status">
       {status.label}
@@ -72,15 +73,15 @@ export function IndexStatus() {
   );
 }
 
-/** A failed model start, below the footer line, with the way to retry it. */
+/** A missing or refused key, below the footer line, with the way to fix it. */
 export function IndexNotice() {
   const notice = useStatus()?.notice;
-  if (!notice?.retry) return null;
+  if (!notice?.settings) return null;
   return (
     <div className="flex flex-col items-start gap-1">
       <p className="text-xs text-muted-foreground">{notice.text}</p>
-      <Button variant="ghost" size="sm" className="-ml-2" onClick={() => void warmModel()}>
-        重新启动模型
+      <Button variant="ghost" size="sm" className="-ml-2" onClick={openSettings}>
+        打开设置
       </Button>
     </div>
   );

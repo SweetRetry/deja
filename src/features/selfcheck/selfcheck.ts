@@ -129,16 +129,17 @@ async function runSteps(): Promise<void> {
     return `${res.entries.length} 项，${res.semantic ? "语义" : "关键词"}排序，${res.tookMs}ms`;
   });
 
-  await record("模型进程与语义排序", async () => {
-    const warm = await api.warmModel();
-    for (let i = 0; i < 60; i += 1) {
+  await record("Gemini 语义排序", async () => {
+    const status = await api.modelStatus();
+    if (!status.key) throw new Error("钥匙串里没有 Gemini API key");
+    for (let i = 0; i < 120; i += 1) {
       const step = await api.indexSlice(4);
+      if (step.modelError) throw new Error(`Gemini: ${step.modelError}`);
       if (step.remaining === 0 && step.embedded >= step.total) break;
-      if (!step.modelError) await new Promise((resolve) => setTimeout(resolve, 300));
     }
     const res = await api.search("傍晚的海边", { ...emptyFilter }, "name", true);
-    if (!res.semantic) throw new Error("搜索没有走语义排序");
-    return `模型冷启动 ${warm.warmMs}ms，${res.entries.length} 项语义结果`;
+    if (!res.semantic) throw new Error(`搜索没有走语义排序 ${res.modelError ?? ""}`);
+    return `${res.entries.length} 项语义结果，${res.tookMs}ms`;
   });
 
   const ok = steps.every((step) => step.ok);

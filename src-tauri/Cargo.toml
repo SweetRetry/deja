@@ -32,6 +32,7 @@ miniz_oxide = "0.8"
 notify = "7"
 sqlite-vec = "0.1.9"
 rusqlite = { version = "0.40.2", features = ["bundled"] }
+reqwest = { version = "0.13", features = ["blocking"] }
 tauri-plugin-dialog = "2.0.0-rc.8"
 trash = "5"
 
