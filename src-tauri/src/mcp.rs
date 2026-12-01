@@ -45,15 +45,18 @@ pub fn start() -> Result<(), String> {
   Ok(())
 }
 
-fn loopback(host: &str) -> bool {
+pub fn loopback(host: &str) -> bool {
   let name = host.rsplit_once(':').map_or(host, |(name, port)| if port.chars().all(|c| c.is_ascii_digit()) { name } else { host });
   matches!(name, "127.0.0.1" | "localhost" | "[::1]")
 }
 
-/// One HTTP exchange. Also called by the e2e backend, which routes `/mcp` here.
+/// One HTTP exchange. Shared by `/mcp` and `/clip/*`, and also called by the e2e backend.
 pub fn serve(stream: &TcpStream) {
   let Some(request) = http::read(stream) else { return };
   let path = request.path.split('?').next().unwrap_or("");
+  if path == "/clip" || path.starts_with("/clip/") {
+    return crate::clip::serve_request(stream, &request);
+  }
   let text = |status: &str, body: &str| http::respond(stream, status, &[("Content-Type", "text/plain")], body.as_bytes());
   if !path.ends_with("/mcp") {
     return text("404 Not Found", "the MCP endpoint is /mcp");

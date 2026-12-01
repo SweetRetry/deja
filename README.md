@@ -151,7 +151,7 @@ npm run dev                 # 127.0.0.1:5173
 
 - **单测**（`npm run test:unit`）覆盖纯函数，落位、筛选、范围树、空态文案、索引状态。
 - **Rust 测试**（`npm run test:rust`）覆盖元数据读写、索引范围、导入、检索排序、向量库、Gemini 客户端（请求体、错误分类、熔断）。
-- **端到端**（`npm run e2e`）用 Playwright 打开真实页面，后面是真 Rust 后端（`src-tauri/src/bin/e2e_server.rs` 把同一份 dispatch 暴露成 HTTP），所以测的是应用，不是替身。素材来自 `npm run fixtures` 生成的 12 张图，拖放、相似、预览、范围、设置都有用例。后端以关闭语义搜索的状态启动，整套不联网。
+- **端到端**（`npm run e2e`）用 Playwright 打开真实页面，后面是真 Rust 后端（`src-tauri/src/bin/e2e_server.rs` 把同一份 dispatch 暴露成 HTTP），所以测的是应用，不是替身。素材来自 `npm run fixtures` 生成的 12 张图。只覆盖界面上看不出来的坏，取舍见 `AGENTS.md`。后端以关闭语义搜索的状态启动，整套不联网。
 
 截图和宣传动画不是手截的。`e2e/shots.spec.ts` 打开演示库、等索引完成、走到各个状态再截图；`promo/promo.html` 是一条时间线，页面里的 `window.__render(t)` 是 t 的纯函数，`scripts/make-promo.mjs` 逐帧求值后把 PNG 直接送进 ffmpeg。同一份输入，任何时候重跑都是同一段片子。`promo/mg.html` 同理，它的图和分数来自 `promo/.vault/`，这个目录取自本地素材库，不进仓库，所以重跑宣传片需要先在自己的库上跑一遍 `make-mg-assets.mjs`。
 

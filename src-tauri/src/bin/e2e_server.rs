@@ -24,7 +24,10 @@ fn handle(stream: TcpStream) {
   let mut head = [0u8; 64];
   let seen = stream.peek(&mut head).unwrap_or(0);
   let line = String::from_utf8_lossy(&head[..seen]);
-  if line.split_whitespace().nth(1).is_some_and(|path| path.split('?').next().unwrap_or("").ends_with("/mcp")) {
+  if line.split_whitespace().nth(1).is_some_and(|raw| {
+    let path = raw.split('?').next().unwrap_or("");
+    path.ends_with("/mcp") || path == "/clip" || path.starts_with("/clip/")
+  }) {
     return deja_lib::mcp::serve(&stream);
   }
   let Some(request) = http::read(&stream) else { return };

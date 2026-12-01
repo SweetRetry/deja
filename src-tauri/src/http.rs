@@ -4,8 +4,8 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 
-/// Bodies past this are refused; nothing local sends more than a few KB.
-const MAX_BODY: usize = 8 * 1024 * 1024;
+/// Bodies past this are refused; large enough for clipped images and short clips.
+const MAX_BODY: usize = 64 * 1024 * 1024;
 
 pub struct Request {
   pub method: String,

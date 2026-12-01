@@ -41,6 +41,9 @@
     "targets": [
       "app"
     ],
+    "resources": {
+      "../extension/": "extension"
+    },
     "icon": [
       "icons/128x128.png",
       "icons/icon.icns"

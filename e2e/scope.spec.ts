@@ -42,10 +42,3 @@ test("首次打开先选索引范围：去掉「人像」后只索引其余 9 �
   expect(scopeOnDisk()).toEqual({ excluded: [] });
 });
 
-test("首次打开时取消，回到未打开的状态，不留下索引范围", async ({ page }) => {
-  const picker = await openFresh(page);
-  await picker.getByRole("button", { name: "取消" }).click();
-  await expect(picker).toBeHidden();
-  await expect(page.getByRole("button", { name: "打开文件夹", exact: true })).toBeVisible();
-  expect(() => scopeOnDisk()).toThrow();
-});

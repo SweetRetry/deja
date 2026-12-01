@@ -1,3 +1,4 @@
+pub mod clip;
 pub mod clipboard;
 pub mod color;
 pub mod dupes;
@@ -345,6 +346,11 @@ pub fn dispatch(name: &str, args: &Value) -> Result<Value, String> {
     "open_key_page" => open_key_page(),
     "settings" => serde_json::to_value(settings::get()).map_err(|e| e.to_string()),
     "mcp_status" => Ok(json!({ "running": mcp::running(), "url": mcp::url() })),
+    "extension_status" => Ok(clip::status()),
+    "reveal_extension" => {
+      let open = args.get("open").and_then(Value::as_bool).unwrap_or(true);
+      clip::reveal_extension(open)
+    }
     "save_settings" => save_settings(args),
     "selfcheck_requested" => Ok(json!({
       "enabled": std::env::var("DEJA_SELFCHECK").is_ok(),
@@ -573,7 +579,7 @@ fn clipboard_preview() -> Result<Value, String> {
 fn import_clipboard(args: &Value) -> Result<Value, String> {
   let folder = args.get("folder").and_then(Value::as_str).unwrap_or("");
   let picture = clipboard::read().ok_or("the clipboard holds no image")?;
-  let item = import::Item { url: String::new(), name: Some("剪贴板图片".into()), source: None };
+  let item = import::Item { name: Some("剪贴板图片".into()), ..import::Item::default() };
   let root = vault_root()?;
   landed(&root, import::write_into(&root, folder, [Ok((&item, picture.bytes))])?)
 }
@@ -851,6 +857,11 @@ pub fn run_tauri() {
     .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![command])
     .setup(|app| {
+      use tauri::Manager as _;
+      if let Ok(resource_dir) = app.path().resource_dir() {
+        clip::set_resource_dir(resource_dir);
+        clip::sync_if_installed();
+      }
       // A taken port leaves the server off; the settings pane says so.
       let _ = mcp::start();
       Ok(tray::install(app.handle())?)

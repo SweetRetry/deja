@@ -7,9 +7,10 @@ use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
+  #[serde(default)]
   pub url: String,
   /// The file name the drag carried, when it carried one.
   #[serde(default)]
@@ -17,6 +18,10 @@ pub struct Item {
   /// Where the image came from, kept in the sidecar as `source`.
   #[serde(default)]
   pub source: Option<String>,
+  #[serde(default)]
+  pub tags: Vec<String>,
+  #[serde(default)]
+  pub note: String,
 }
 
 /// The extension the bytes actually are. A browser link often ends in `.php`
@@ -61,10 +66,15 @@ fn decode_data_url(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// `curl` is on every Mac, which keeps an HTTP client out of the binary.
-fn download(url: &str) -> Result<Vec<u8>, String> {
-  let output = Command::new("curl")
+pub fn download(url: &str, referer: Option<&str>) -> Result<Vec<u8>, String> {
+  let mut cmd = Command::new("curl");
+  cmd
     .args(["-fsSL", "--max-time", "30", "--max-filesize", "1073741824"])
-    .args(["-A", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Deja"])
+    .args(["-A", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"]);
+  if let Some(referer) = referer.filter(|r| r.starts_with("http://") || r.starts_with("https://")) {
+    cmd.args(["-e", referer]);
+  }
+  let output = cmd
     .arg(url)
     .stdin(Stdio::null())
     .stderr(Stdio::null())
@@ -76,11 +86,15 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
   Ok(output.stdout)
 }
 
+pub fn decode_data_url_pub(url: &str) -> Result<Vec<u8>, String> {
+  decode_data_url(url)
+}
+
 fn fetch(url: &str) -> Result<Vec<u8>, String> {
   if url.starts_with("data:") {
     decode_data_url(url)
   } else if url.starts_with("http://") || url.starts_with("https://") {
-    download(url)
+    download(url, None)
   } else {
     Err(format!("unsupported url: {url}"))
   }
@@ -203,9 +217,14 @@ pub fn write_into<'a>(
       continue;
     }
     let rel = rel_in(folder, &name);
-    let source = item.source.clone().filter(|s| s.starts_with("http"));
-    if source.is_some() {
-      if let Err(error) = meta::write(root, &rel, &Meta { source, ..Meta::default() }) {
+    let sidecar = Meta {
+      tags: item.tags.iter().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect(),
+      rating: 0,
+      note: item.note.trim().to_string(),
+      source: item.source.clone().filter(|s| s.starts_with("http")),
+    };
+    if !meta::is_empty(&sidecar) {
+      if let Err(error) = meta::write(root, &rel, &sidecar) {
         last_error = Some(format!("source not saved for {rel}: {error}"));
       }
     }
@@ -232,7 +251,7 @@ mod tests {
   use super::*;
 
   fn item(url: &str, name: Option<&str>) -> Item {
-    Item { url: url.into(), name: name.map(str::to_string), source: None }
+    Item { url: url.into(), name: name.map(str::to_string), ..Item::default() }
   }
 
   #[test]

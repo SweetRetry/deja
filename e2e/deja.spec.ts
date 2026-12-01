@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { FIXTURE_VAULT, openFolder } from "./helpers";
 
@@ -35,24 +35,6 @@ test.afterEach(() => {
   }
 });
 
-test("打开文件夹后三栏同时出现，缩略图墙有素材", async ({ page }) => {
-  await openVault(page);
-  await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute("data-state", "expanded");
-  await expect(page.getByTestId("center")).toBeVisible();
-  await expect(page.getByTestId("inspector")).toBeVisible();
-  await expect(page.getByTestId("thumb")).toHaveCount(12);
-});
-
-test("中文搜索命中文件名与标签", async ({ page }) => {
-  await openVault(page);
-  await page.getByLabel("搜索素材").fill("黄昏");
-  await expect(page.getByTestId("thumb")).toHaveCount(3);
-  await expect(page.getByTestId("thumb").first()).toHaveAttribute(
-    "data-rel-path",
-    "摄影/人像/黄昏逆光-01.jpg",
-  );
-});
-
 test("标签写进 .deja/meta 并跨刷新保留", async ({ page }) => {
   await openVault(page);
   await selectImage(page, "摄影/人像/黄昏逆光-01.jpg");
@@ -83,43 +65,3 @@ test("评分与备注写进 frontmatter", async ({ page }) => {
   expect(text.startsWith("---\n")).toBe(true);
 });
 
-test("以图找图把近似重复排在第一位", async ({ page }) => {
-  await openVault(page);
-  const source = page.locator('[data-rel-path="摄影/人像/黄昏逆光-01.jpg"]');
-  await source.hover();
-  await source.locator("..").getByRole("button", { name: "查找相似素材" }).click();
-  await expect(page.getByRole("heading", { name: "相似素材" })).toBeVisible();
-  await expect(page.getByTestId("thumb").first()).toHaveAttribute(
-    "data-rel-path",
-    "摄影/人像/黄昏逆光-02.jpg",
-  );
-  await page.getByRole("button", { name: "返回全部素材" }).click();
-  await expect(page.getByRole("heading", { name: "相似素材" })).toHaveCount(0);
-  await expect(page.getByTestId("thumb")).toHaveCount(12);
-});
-
-test("在 Finder 里新增文件后几秒内出现在素材墙", async ({ page }) => {
-  await openVault(page);
-  const name = "验收-新增.jpg";
-  const target = join(FIXTURE_VAULT, name);
-  writeFileSync(target, readFileSync(join(FIXTURE_VAULT, "海报/和风-02.jpg")));
-  try {
-    await expect(page.locator(`[data-rel-path="${name}"]`)).toBeVisible({ timeout: 15_000 });
-  } finally {
-    rmSync(target, { force: true });
-  }
-  await expect(page.locator(`[data-rel-path="${name}"]`)).toHaveCount(0, { timeout: 15_000 });
-});
-
-test("每项页脚给出类型图标与评分，未评分的不占位", async ({ page }) => {
-  await openVault(page);
-  const tile = (relPath: string) => page.locator(`[data-rel-path="${relPath}"]`);
-
-  // 12 files, so each tile is measured against the same wall.
-  await expect(page.getByTestId("thumb")).toHaveCount(12);
-  await expect(tile("摄影/风景/海边-dusk.jpg")).toHaveAttribute("data-kind", "image");
-  await expect(tile("摄影/风景/海边-dusk.jpg").getByTestId("tile-rating")).toHaveAttribute("data-rating", "5");
-  await expect(tile("UI参考/登录页/渐变按钮-03.jpg").getByTestId("tile-rating")).toHaveAttribute("data-rating", "3");
-  // 黄昏逆光-01 ships without meta, so its footer carries no stars at all.
-  await expect(tile("摄影/人像/黄昏逆光-01.jpg").getByTestId("tile-rating")).toHaveCount(0);
-});

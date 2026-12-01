@@ -13,6 +13,8 @@ const QUIT: &str = "quit";
 const RECENT: &str = "recent:";
 /// Heard by the frontend, which opens the folder the same way the picker does.
 pub const OPEN_VAULT_EVENT: &str = "tray-open-vault";
+/// Heard by the frontend, which selects the file and scrolls the wall to it.
+pub const LOCATE_EVENT: &str = "locate-entry";
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
@@ -47,6 +49,19 @@ pub fn show_window(app: &AppHandle) {
     let _ = window.show();
     let _ = window.set_focus();
   }
+}
+
+/// Brings the window forward on one file. False without a window, which is how
+/// the e2e server runs.
+pub fn locate(rel_path: &str) -> bool {
+  let Some(app) = APP.get() else { return false };
+  let handle = app.clone();
+  let rel_path = rel_path.to_string();
+  let _ = app.run_on_main_thread(move || {
+    show_window(&handle);
+    let _ = handle.emit(LOCATE_EVENT, rel_path);
+  });
+  true
 }
 
 fn on_menu(app: &AppHandle, id: &str) {

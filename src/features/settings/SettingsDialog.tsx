@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { GearSixIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
@@ -8,10 +7,10 @@ import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { openKeyPage, saveSettings } from "@/features/vault/commands";
 import { KeyField } from "./KeyField";
-import { DrawnCheck } from "@/components/ui/drawn-check";
-import { cn } from "@/lib/utils";
+import { ExtensionGuide } from "./ExtensionDialog";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 import { api } from "@/lib/bridge";
-import { humanError } from "@/lib/errors";
 import { useHotkey } from "@/lib/use-hotkey";
 import type { AppSettings } from "@/lib/types";
 import {
@@ -85,7 +84,7 @@ function AppearanceSection() {
   const showNames = usePreferences((p) => p.showNames);
   const showEmptyFolders = usePreferences((p) => p.showEmptyFolders);
   return (
-    <Section title="外观">
+    <div className="flex flex-col">
       <Row label="主题">
         <Segmented label="主题" options={THEMES} value={theme} onChange={(next) => setPreferences({ theme: next })} />
       </Row>
@@ -111,7 +110,7 @@ function AppearanceSection() {
           onChange={(next) => setPreferences({ showEmptyFolders: next })}
         />
       </Row>
-    </Section>
+    </div>
   );
 }
 
@@ -169,7 +168,7 @@ function KeyRow() {
 
 function SemanticSection({ settings }: { settings: AppSettings }) {
   return (
-    <Section title="语义搜索">
+    <div className="flex flex-col">
       <Row label="按画面内容搜索" hint={settings.semantic ? "缩略图和搜索词会发给 Google。" : undefined}>
         <Segmented
           label="按画面内容搜索"
@@ -180,7 +179,7 @@ function SemanticSection({ settings }: { settings: AppSettings }) {
       </Row>
       {settings.semantic ? <KeyRow /> : null}
       {settings.semantic ? <MatchRows /> : null}
-    </Section>
+    </div>
   );
 }
 
@@ -195,43 +194,6 @@ function useMcpStatus() {
   return status;
 }
 
-const COPIED_MS = 1600;
-
-/** Says "copied" in its own place for a moment instead of a toast; both labels
- *  share one grid cell, so the button keeps its width through the swap. */
-function CopyButton({ text, children }: { text: string; children: React.ReactNode }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = async () => {
-    try {
-      await api.copyText(text);
-    } catch (problem) {
-      toast.error(humanError(problem));
-      return;
-    }
-    setCopied(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-  };
-  const face = "col-start-1 row-start-1 inline-flex items-center justify-center gap-1 transition-[opacity,transform] duration-200";
-  return (
-    <Button variant="secondary" size="sm" onClick={() => void copy()}>
-      <span className="grid">
-        <span aria-hidden={copied} className={cn(face, copied && "-translate-y-1 opacity-0 motion-reduce:translate-y-0")}>
-          {children}
-        </span>
-        <span aria-hidden={!copied} className={cn(face, "text-primary", !copied && "translate-y-1 opacity-0 motion-reduce:translate-y-0")}>
-          <DrawnCheck shown={copied} className="size-3.5" />
-          已拷贝
-        </span>
-      </span>
-    </Button>
-  );
-}
-
-/** Lets an agent on this Mac (Claude Code, Cursor) search and tag the open
- *  folder. The server always listens on loopback; adding it is the consent. */
 function McpSection() {
   const status = useMcpStatus();
   if (!status) return null;
@@ -265,14 +227,28 @@ export function SettingsDialog() {
         <GearSixIcon aria-hidden />
       </DialogTrigger>
       <DialogContent data-testid="settings" initialFocus={body} className="gap-0 p-0">
-        <DialogHeader className="h-12 shrink-0 justify-center pr-12 pl-6">
-          <DialogTitle>设置</DialogTitle>
-        </DialogHeader>
-        <div ref={body} tabIndex={-1} className="flex min-h-0 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-5 outline-none">
-          <AppearanceSection />
-          {settings ? <SemanticSection settings={settings} /> : null}
-          <McpSection />
-        </div>
+        <Tabs defaultValue="general" className="flex min-h-0 flex-col">
+          <DialogHeader className="shrink-0 pt-4 pr-12 pl-6">
+            <DialogTitle>设置</DialogTitle>
+          </DialogHeader>
+          <TabsList className="mt-2 shrink-0 px-6">
+            <TabsTab value="general">通用</TabsTab>
+            <TabsTab value="semantic">语义搜索</TabsTab>
+            <TabsTab value="integrations">集成</TabsTab>
+          </TabsList>
+          <div ref={body} tabIndex={-1} className="h-136 min-h-0 overflow-y-auto px-6 pt-3 pb-6 outline-none">
+            <TabsPanel value="general">
+              <AppearanceSection />
+            </TabsPanel>
+            <TabsPanel value="semantic">{settings ? <SemanticSection settings={settings} /> : null}</TabsPanel>
+            <TabsPanel value="integrations" className="flex flex-col gap-6">
+              <Section title="Chrome 插件">
+                <ExtensionGuide />
+              </Section>
+              <McpSection />
+            </TabsPanel>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

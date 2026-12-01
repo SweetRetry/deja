@@ -73,6 +73,16 @@ export const api = {
   copy: (relPaths: string[], as: "path" | "file") => call<{ copied: number }>("copy_entries", { relPaths, as }),
   copyText: (text: string) => call<{ copied: boolean }>("copy_text", { text }),
   mcpStatus: () => call<{ running: boolean; url: string }>("mcp_status"),
+  extensionStatus: () =>
+    call<{
+      running: boolean;
+      available: boolean;
+      connected: boolean;
+      lastSeen: number;
+      installDir: string;
+    }>("extension_status"),
+  revealExtension: (open = true) =>
+    call<{ installDir: string; revealed: boolean }>("reveal_extension", { open }),
   /** One request for every file; `trashed` lists the ones that left the vault. */
   trash: (relPaths: string[]) =>
     call<{ trashed: string[]; error: string | null; view: VaultView }>("trash_entries", { relPaths }),

@@ -12,6 +12,7 @@ import {
 } from "motion/react";
 import { useSession } from "@/app/store";
 import { Kbd } from "@/components/ui/kbd";
+import { ExtensionDialog } from "@/features/settings/ExtensionDialog";
 import { SettingsDialog } from "@/features/settings/SettingsDialog";
 import { THUMB_WIDTH, usePreferences } from "@/features/settings/preferences";
 import { OpenFolder, pickFolder } from "@/features/vault/OpenFolder";
@@ -198,28 +199,40 @@ function Table() {
           {error ? <p className="text-sm text-pretty text-destructive">打不开这个文件夹。{humanError(error)}</p> : null}
         </motion.div>
         <motion.div
-          className="pointer-events-auto flex items-start gap-4"
+          className="pointer-events-auto flex flex-col items-start gap-3"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.42 }}
         >
-          <OpenFolder
-            size="lg"
-            onPointerEnter={() => setFanned(true)}
-            onPointerLeave={() => setFanned(false)}
-            onFocus={() => setFanned(true)}
-            onBlur={() => setFanned(false)}
-            disabled={opening}
-          >
-            <FolderOpenIcon aria-hidden />
-            {opening ? "正在打开…" : "打开文件夹"}
-          </OpenFolder>
-          {inTauri ? (
-            <span className="flex h-9 items-center gap-1" aria-hidden>
-              <Kbd>⌘</Kbd>
-              <Kbd>O</Kbd>
-            </span>
-          ) : null}
+          <div className="flex items-start gap-4">
+            <OpenFolder
+              size="lg"
+              onPointerEnter={() => setFanned(true)}
+              onPointerLeave={() => setFanned(false)}
+              onFocus={() => setFanned(true)}
+              onBlur={() => setFanned(false)}
+              disabled={opening}
+            >
+              <FolderOpenIcon aria-hidden />
+              {opening ? "正在打开…" : "打开文件夹"}
+            </OpenFolder>
+            {inTauri ? (
+              <span className="flex h-9 items-center gap-1" aria-hidden>
+                <Kbd>⌘</Kbd>
+                <Kbd>O</Kbd>
+              </span>
+            ) : null}
+          </div>
+          <ExtensionDialog
+            trigger={
+              <button
+                type="button"
+                className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                安装 Chrome 浏览器插件，右键收藏 Pinterest 图片 →
+              </button>
+            }
+          />
         </motion.div>
       </motion.div>
 

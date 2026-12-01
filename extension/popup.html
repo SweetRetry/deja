@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Déjà</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div class="brand">
+          <img class="mark" src="icons/icon-48.png" alt="" width="20" height="20" />
+          <span class="brand-name">Déjà</span>
+        </div>
+        <div class="status" id="status">
+          <span class="dot" id="status-dot"></span>
+          <span id="status-text">检查连接</span>
+        </div>
+      </header>
+
+      <section class="section" id="connected-view" hidden>
+        <div class="vault-row">
+          <span class="vault-name" id="vault-name"></span>
+          <span class="vault-count" id="vault-count"></span>
+        </div>
+
+        <div class="field">
+          <label for="folder-select">默认保存位置</label>
+          <select id="folder-select"></select>
+        </div>
+
+        <div class="recent-block">
+          <div class="section-label">最近保存</div>
+          <ul class="recent-list" id="recent-list"></ul>
+          <p class="empty" id="recent-empty" hidden>在网页图片上右键，选择「保存到 Déjà」。</p>
+        </div>
+      </section>
+
+      <section class="offline" id="offline-view" hidden>
+        <p class="offline-title" id="offline-title">未连接到 Déjà</p>
+        <p class="offline-hint" id="offline-hint">先启动 Déjà 桌面应用并打开一个素材库。</p>
+        <button type="button" class="btn-secondary" id="retry-btn">重试连接</button>
+      </section>
+
+      <footer class="footer">
+        <span class="hint">右键图片或视频即可保存</span>
+        <button type="button" class="btn-ghost" id="refresh-btn">刷新</button>
+      </footer>
+    </main>
+    <script src="popup.js" defer></script>
+  </body>
+</html>
