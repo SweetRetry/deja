@@ -4,12 +4,6 @@
 
 Déjà 是一个 macOS 桌面应用。它不导入、不接管、不复制你的图。你打开任意一个文件夹，它把里面的图片和视频铺成一堵墙，可以直接看、打分、贴标签、写备注，也可以按画面内容搜。所有标记都存在这个文件夹里，换台机器打开同一个文件夹，它们还在。
 
-![](docs/screenshots/02-wall.jpg)
-
-[![宣传片](docs/mg.gif)](docs/mg.mp4)
-
-32 秒宣传片，1080p，带配乐，[docs/mg.mp4](docs/mg.mp4)。上面循环的是搜索那一段。片子里的匹配度和向量分布都是模型真算出来的。这一版渲染时用的还是本机 embeddinggemma-2，重跑 `make-mg-assets.mjs` 会换成 Gemini。配乐也由脚本合成。早先那条 28 秒的截图版还在 [docs/promo.mp4](docs/promo.mp4)。片子和下面所有截图都由脚本生成，可以重跑，见脚本表。
-
 ## 它解决什么
 
 Pinterest 收藏夹、Dribbble 点赞、截图文件夹、素材盘。图一直在硬盘上，找不回来是因为只有文件名。
@@ -20,25 +14,6 @@ Déjà 把「找到那张图」压成两件事。文件夹本身就是分类，�
 - **不复制文件**。缩略图、主色、感知哈希、向量都在应用缓存里，原图原地不动。
 - **元数据是纯文本**。标签、评分、备注写成 Markdown frontmatter，可以 diff、可以进 Git、可以用任何编辑器改。
 - **语义搜索走 Gemini**。缩略图和搜索词发给 Google 的 gemini-embedding-2 生成向量，向量存在本机。没填 key 或关掉语义搜索时，没有任何东西离开这台机器。
-
-## 截图
-
-搜索按画面内容排序，每条带匹配度。低于最低匹配度的结果可以置暗，也可以直接隐藏。
-
-![](docs/screenshots/04-search.jpg)
-
-整屏预览。双击任意一张打开，方向键翻图，底部缩略图条可以点、可以拖、可以滚。
-
-![](docs/screenshots/05-viewer.jpg)
-
-| | |
-| --- | --- |
-| ![](docs/screenshots/03-similar.jpg) | ![](docs/screenshots/06-import.jpg) |
-| 查找相似。用一张图去找长得像的图，近似重复排第一。 | 从浏览器拖进来就复制到当前文件夹，网页图片记下来源，可定位、可撤回。 |
-| ![](docs/screenshots/07-scope.jpg) | ![](docs/screenshots/08-settings.jpg) |
-| 第一次打开文件夹先选索引范围。排除只是不进索引，文件不动。 | 设置只放两类决定。窗口长什么样，图片要不要发给 Gemini。 |
-| ![](docs/screenshots/09-light.jpg) | ![](docs/screenshots/01-empty.jpg) |
-| 深色是默认，浅色是一套完整主题。 | 还没打开文件夹时，它只问一件事。 |
 
 ## 怎么用
 
@@ -191,7 +166,7 @@ src-tauri/src/    后端。scan 扫描、thumb 缩略图、color 主色、meta M
 e2e/              Playwright 用例；shots.spec.ts 产图
 scripts/          素材库、截图、宣传动画的生成脚本
 promo/            宣传动画的时间线页面；mg.html 是带配乐的宣传片
-docs/             README 的截图和宣传动画
+docs/             用户指南
 design/           globals.css、图标
 DESIGN.md         设计语言：颜色、字阶、间距、组件差异、动效规则
 ```
@@ -212,4 +187,4 @@ DESIGN.md         设计语言：颜色、字阶、间距、组件差异、动�
 
 ## 许可
 
-代码以 [MIT](LICENSE) 发布。仓库里的演示图片（截图、`docs/promo.mp4`、`docs/mg.mp4` 里出现的图）来自个人收藏，版权归原作者，仅用于展示，不在 MIT 许可之内。
+代码以 [MIT](LICENSE) 发布。演示图片来自个人收藏，版权归原作者，仅用于展示，不在 MIT 许可之内。
