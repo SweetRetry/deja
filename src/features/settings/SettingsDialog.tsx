@@ -8,6 +8,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { openKeyPage, saveSettings } from "@/features/vault/commands";
 import { KeyField } from "./KeyField";
+import { DrawnCheck } from "@/components/ui/drawn-check";
+import { cn } from "@/lib/utils";
 import { api } from "@/lib/bridge";
 import { humanError } from "@/lib/errors";
 import { useHotkey } from "@/lib/use-hotkey";
@@ -101,7 +103,7 @@ function AppearanceSection() {
           onChange={(next) => setPreferences({ showNames: next })}
         />
       </Row>
-      <Row label="空文件夹" hint="不含图片或视频的文件夹是否列在侧栏中。正在查看的文件夹始终列出。">
+      <Row label="空文件夹">
         <Segmented
           label="空文件夹"
           options={NAMES}
@@ -119,7 +121,7 @@ function MatchRows() {
   const below = usePreferences((p) => p.belowMatch);
   return (
     <>
-      <Row label="最低匹配度" hint="只作用于按画面内容排序的结果，0 为不限。">
+      <Row label="最低匹配度">
         <div className="flex w-56 items-center gap-3">
           <Slider
             aria-label="最低匹配度"
@@ -136,10 +138,7 @@ function MatchRows() {
           </span>
         </div>
       </Row>
-      <Row
-        label="低于匹配度的结果"
-        hint={below === "dim" ? "仍留在结果中，以浅色显示。" : "不出现在结果中，预览也会跳过。"}
-      >
+      <Row label="低于匹配度的结果">
         <Segmented
           label="低于匹配度的结果"
           options={BELOW}
@@ -171,14 +170,7 @@ function KeyRow() {
 function SemanticSection({ settings }: { settings: AppSettings }) {
   return (
     <Section title="语义搜索">
-      <Row
-        label="按画面内容搜索"
-        hint={
-          settings.semantic
-            ? "缩略图和搜索词会发给 Google Gemini 生成向量。免费额度下，Google 可能用这些内容改进其产品。"
-            : "已关闭。不调用 Gemini，搜索仅匹配文件名、标签与备注。"
-        }
-      >
+      <Row label="按画面内容搜索" hint={settings.semantic ? "缩略图和搜索词会发给 Google。" : undefined}>
         <Segmented
           label="按画面内容搜索"
           options={SEMANTIC}
@@ -201,13 +193,39 @@ function useMcpUrl() {
   return url;
 }
 
-async function copyText(text: string, done: string) {
-  try {
-    await api.copyText(text);
-    toast.success(done);
-  } catch (problem) {
-    toast.error(humanError(problem));
-  }
+const COPIED_MS = 1600;
+
+/** Says "copied" in its own place for a moment instead of a toast; both labels
+ *  share one grid cell, so the button keeps its width through the swap. */
+function CopyButton({ text, children }: { text: string; children: React.ReactNode }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await api.copyText(text);
+    } catch (problem) {
+      toast.error(humanError(problem));
+      return;
+    }
+    setCopied(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+  };
+  const face = "col-start-1 row-start-1 inline-flex items-center justify-center gap-1 transition-[opacity,transform] duration-200";
+  return (
+    <Button variant="secondary" size="sm" onClick={() => void copy()}>
+      <span className="grid">
+        <span aria-hidden={copied} className={cn(face, copied && "-translate-y-1 opacity-0 motion-reduce:translate-y-0")}>
+          {children}
+        </span>
+        <span aria-hidden={!copied} className={cn(face, "text-primary", !copied && "translate-y-1 opacity-0 motion-reduce:translate-y-0")}>
+          <DrawnCheck shown={copied} className="size-3.5" />
+          已拷贝
+        </span>
+      </span>
+    </Button>
+  );
 }
 
 /** Lets an agent on this Mac (Claude Code, Cursor) search and tag the open
@@ -219,11 +237,7 @@ function McpSection({ settings }: { settings: AppSettings }) {
     <Section title="MCP">
       <Row
         label="允许本机 Agent 访问"
-        hint={
-          settings.mcp
-            ? `本机的 Agent 可以搜索当前文件夹、查看素材，修改标签、评分和备注。不能删除或移动文件。地址 ${url ?? ""}`
-            : "开启后，Claude Code、Cursor 等本机 Agent 可以通过 MCP 搜索这个文件夹。仅限本机连接。"
-        }
+        hint={settings.mcp ? "Agent 不能删除或移动文件。" : undefined}
       >
         <Segmented
           label="允许本机 Agent 访问"
@@ -233,10 +247,8 @@ function McpSection({ settings }: { settings: AppSettings }) {
         />
       </Row>
       {settings.mcp && command ? (
-        <Row label="添加到 Claude Code" hint={command}>
-          <Button variant="secondary" size="sm" onClick={() => void copyText(command, "已拷贝命令")}>
-            拷贝命令
-          </Button>
+        <Row label="添加到 Claude Code">
+          <CopyButton text={command}>拷贝命令</CopyButton>
         </Row>
       ) : null}
     </Section>

@@ -21,7 +21,6 @@ export function Inspector() {
     return (
       <aside className="relative isolate flex h-full w-full flex-col pt-12" aria-label="检视面板">
         <InspectorHeader entry={null} />
-        <p className="px-6 text-xs text-muted-foreground">选择素材后，在此查看尺寸与主色，编辑标签、评分与备注。</p>
       </aside>
     );
   }

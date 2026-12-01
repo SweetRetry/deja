@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { session, useSession } from "@/app/store";
-import { StatusDot } from "@/components/ui/status-dot";
+import { DrawnCheck } from "@/components/ui/drawn-check";
 import { Textarea } from "@/components/ui/textarea";
 import { editMeta } from "./commands";
 
 const DEBOUNCE_MS = 700;
+const SAVED_MS = 1600;
 
 type Phase = "clean" | "typing" | "written";
 
@@ -32,20 +33,22 @@ export function NoteField({ relPath }: { relPath: string }) {
   // A note typed within the debounce window would be lost on a file switch or unmount.
   useEffect(() => () => flushOnExit.current(), []);
 
+  const saved = phase === "written" && !saving;
+  useEffect(() => {
+    if (!saved) return;
+    const quiet = setTimeout(() => setPhase("clean"), SAVED_MS);
+    return () => clearTimeout(quiet);
+  }, [saved]);
+
   return (
     <section className="flex flex-col gap-2">
       <div className="flex h-4 items-center justify-between">
         <h3 className="text-xs font-medium text-muted-foreground">备注</h3>
-        <span role="status" className="flex items-center gap-1.5 text-xs text-subtle-foreground">
-          {saving ? (
+        <span role="status" className="flex items-center text-primary">
+          {saved ? (
             <>
-              <StatusDot tone="muted" />
-              保存中…
-            </>
-          ) : phase === "written" ? (
-            <>
-              <StatusDot tone="success" />
-              已保存
+              <DrawnCheck className="size-3.5" />
+              <span className="sr-only">已保存</span>
             </>
           ) : null}
         </span>

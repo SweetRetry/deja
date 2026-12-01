@@ -70,7 +70,6 @@ function Table() {
   const [thrown, setThrown] = useState<Record<number, Place>>({});
   const [order, setOrder] = useState(() => PRINTS.map((_, index) => index));
   const [fanned, setFanned] = useState(false);
-  const [touched, setTouched] = useState(false);
   const leaving = !present;
   // Staggers count from when their phase began, so a re-render never restarts them.
   const [dealtAt] = useState(() => performance.now());
@@ -194,7 +193,7 @@ function Table() {
           transition={{ duration: 0.5, delay: 0.35 }}
         >
           <p className="text-base text-muted-foreground">
-            选一个文件夹，文件留在原处。Déjà 记下每张图片和每段视频里有什么，之后描述画面就能找到。
+            文件留在原处。描述画面，就能找到它。
           </p>
           {error ? <p className="text-sm text-pretty text-destructive">打不开这个文件夹。{humanError(error)}</p> : null}
         </motion.div>
@@ -238,21 +237,11 @@ function Table() {
               grabbable={present}
               delay={leaving ? after(leftAt, index * 0.045) : after(dealtAt, 0.5 + index * 0.07)}
               onGrab={() => {
-                setTouched(true);
                 setOrder((current) => [...current.filter((item) => item !== index), index]);
               }}
               onLand={(place) => setThrown((current) => ({ ...current, [index]: place }))}
             />
           ))}
-          <motion.p
-            className="pointer-events-none absolute -translate-x-1/2 text-xs text-subtle-foreground"
-            style={{ left: center.x, top: center.y + center.spread * 0.66 + 150 }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: touched || !present ? 0 : 1 }}
-            transition={{ duration: 0.4, delay: touched || !present ? 0 : 1.8 }}
-          >
-            拿起一张，看 Déjà 记下了什么
-          </motion.p>
         </div>
       ) : null}
     </motion.div>

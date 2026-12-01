@@ -1,10 +1,11 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CheckIcon, StarIcon } from "@phosphor-icons/react";
+import { StarIcon } from "@phosphor-icons/react";
 import { clickTile, openViewer, select } from "@/features/browse/commands";
 import { dragEntries } from "@/features/browse/drag";
 import { useSession } from "@/app/store";
 import { GROW, mediaLayoutId, SWAP } from "@/features/viewer/shared";
+import { DrawnCheck } from "@/components/ui/drawn-check";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fileUrl, thumbUrl } from "@/lib/bridge";
 import type { Entry, SearchScore } from "@/lib/types";
@@ -116,6 +117,7 @@ export const Tile = memo(function Tile({
   root,
 }: Props) {
   const { relPath } = entry;
+  const match = score?.match ?? null;
   const [preview, setPreview] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const previewable = entry.kind === "video" && entry.indexed && !selected && root !== null;
@@ -188,26 +190,28 @@ export const Tile = memo(function Tile({
         )}
         <Rating rating={entry.rating} className="absolute right-1.5 bottom-1.5" />
         {picked ? (
-          <span
+          <motion.span
             aria-hidden
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.25 }}
             className="absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground"
           >
-            <CheckIcon size={12} weight="bold" />
-          </span>
+            <DrawnCheck className="size-3" />
+          </motion.span>
         ) : null}
       </div>
       {/* The footer only exists when it has something to say; a clip and an
           unrated still in browse show nothing under the picture. */}
-      {score || note || showNames ? (
+      {match != null || note || showNames ? (
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           {note ? (
             <span className="shrink-0 tabular-nums text-foreground" data-testid="copy-note">
               {note}
             </span>
-          ) : score ? (
+          ) : match != null ? (
             <span className="shrink-0 tabular-nums text-foreground" data-testid="score">
-              #{score.rank}
-              {score.match != null && ` · 匹配 ${score.match}%`}
+              匹配 {match}%
             </span>
           ) : null}
           {showNames ? <span className="min-w-0 flex-1 truncate">{entry.name}</span> : null}

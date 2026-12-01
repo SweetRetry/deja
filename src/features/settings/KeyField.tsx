@@ -7,11 +7,10 @@ import type { Model } from "@/features/vault/machine";
 import { MODEL_FAILURE_TEXT } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
-export function keyStatus(model: Model, checking: boolean): string {
-  if (checking) return "正在向 Gemini 验证…";
-  if (!model.key) return "key 存在本机钥匙串里，界面只显示末四位。";
-  if (model.health === "ready") return `可用。尾号 ${model.key}，存在本机钥匙串里。`;
-  if (model.health === "unknown") return `尾号 ${model.key}，存在本机钥匙串里。`;
+export function keyStatus(model: Model, checking: boolean): string | null {
+  if (checking) return "正在验证…";
+  if (!model.key || model.health === "unknown") return null;
+  if (model.health === "ready") return "可用";
   return MODEL_FAILURE_TEXT[model.health];
 }
 
@@ -69,7 +68,9 @@ export function KeyField({
           </Button>
         )}
       </div>
-      <p className={cn("text-xs", failed ? "text-destructive" : "text-subtle-foreground")}>{keyStatus(model, checking)}</p>
+      <p role={failed ? "alert" : undefined} className={cn("min-h-4 text-xs", failed ? "text-destructive" : "text-subtle-foreground")}>
+        {keyStatus(model, checking)}
+      </p>
     </form>
   );
 }

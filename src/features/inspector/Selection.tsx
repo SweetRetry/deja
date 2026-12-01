@@ -3,20 +3,12 @@ import { useMoveTargets, usePicked } from "@/app/selectors";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
+import { RollingNumber } from "@/components/ui/rolling-number";
 import { clearPicked, moveEntries, trashEntries } from "@/features/browse/commands";
 import { thumbUrl } from "@/lib/bridge";
 import { formatBytes } from "./format";
 
 const STACK = 9;
-
-const HINTS: [string[], string][] = [
-  [["⌘", "点按"], "加选或取消"],
-  [["⌘", "A"], "全选"],
-  [["⌘", "C"], "拷贝"],
-  [["⌘", "⌫"], "移到废纸篓"],
-  [["Esc"], "取消选择"],
-];
 
 /** The inspector while several files are picked: what they are, and what can
  *  be done to all of them at once. */
@@ -34,24 +26,23 @@ export function Selection() {
         className="absolute inset-x-0 top-0 z-20 flex h-12 items-center gap-2 bg-sidebar/85 px-6 backdrop-blur"
       >
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground tabular-nums">
-          已选 {picked.length} 项
+          已选 <RollingNumber value={picked.length} /> 项
         </h2>
         <span className="shrink-0 text-xs text-subtle-foreground tabular-nums">{formatBytes(bytes)}</span>
       </div>
       <div className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-16 pb-6">
         <div className="grid grid-cols-3 gap-2">
-          {entries.slice(0, STACK).map((entry) => (
-            <img
-              key={entry.relPath}
-              src={thumbUrl(entry)}
-              alt={entry.name}
-              className="aspect-square w-full rounded-sm bg-surface-1 object-cover"
-            />
+          {entries.slice(0, STACK).map((entry, index) => (
+            <div key={entry.relPath} className="relative overflow-hidden rounded-sm bg-surface-1">
+              <img src={thumbUrl(entry)} alt={entry.name} className="aspect-square w-full object-cover" />
+              {index === STACK - 1 && entries.length > STACK ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-sm font-medium text-foreground tabular-nums backdrop-blur-sm">
+                  +{entries.length - STACK + 1}
+                </span>
+              ) : null}
+            </div>
           ))}
         </div>
-        {entries.length > STACK ? (
-          <p className="-mt-4 text-xs text-muted-foreground tabular-nums">另有 {entries.length - STACK} 项</p>
-        ) : null}
 
         <div className="flex flex-col gap-2">
           <DropdownMenu>
@@ -79,19 +70,6 @@ export function Selection() {
             取消选择
           </Button>
         </div>
-
-        <dl className="flex flex-col gap-2 text-xs text-muted-foreground">
-          {HINTS.map(([keys, what]) => (
-            <div key={what} className="flex items-center gap-3">
-              <dt className="flex w-16 shrink-0 gap-1">
-                {keys.map((key) => (
-                  <Kbd key={key}>{key}</Kbd>
-                ))}
-              </dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </aside>
   );

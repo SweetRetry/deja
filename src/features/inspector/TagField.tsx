@@ -15,7 +15,7 @@ export function TagField({ relPath }: { relPath: string }) {
         values={tags}
         onChange={(next) => void editMeta(relPath, { tags: next })}
         label="添加标签"
-        placeholder="输入标签后回车"
+        placeholder="添加标签"
         removeLabel={(tag) => `移除标签「${tag}」`}
         suggestions={suggestions}
       />

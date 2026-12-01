@@ -59,11 +59,7 @@ function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
     <>
       <DialogHeader className="shrink-0 px-6 pt-5 pb-3">
         <DialogTitle>选择要索引的文件夹</DialogTitle>
-        <DialogDescription>
-          {firstRun
-            ? "只索引勾选的文件夹，之后可在侧栏的文件夹菜单中更改。"
-            : "只索引勾选的文件夹，文件本身不会被移动或删除。"}
-        </DialogDescription>
+        <DialogDescription>文件不会被移动或删除。</DialogDescription>
       </DialogHeader>
 
       {rows.length > 0 ? (
@@ -128,9 +124,6 @@ function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
             </li>
           );
         })}
-        {rows.length === 0 ? (
-          <li className="px-2 py-1 text-muted-foreground">这个文件夹没有子文件夹，其中的图片和视频都会被索引。</li>
-        ) : null}
       </ul>
 
       <DialogFooter className="shrink-0 items-center px-6 pt-3 pb-5">

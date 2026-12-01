@@ -7,20 +7,12 @@ import { emptyState } from "./empty-state";
 export function EmptyWall() {
   const query = useSession((s) => s.browse.query);
   const filter = useSession((s) => s.browse.filter);
-  const folderTotal = useSession((s) => {
-    const { folder, direct } = s.browse.filter;
-    return (direct && folder === "" ? s.vault.library?.unfiled : s.vault.library?.counts[folder]) ?? 0;
-  });
   const lens = useSession((s) => s.browse.lens?.kind ?? null);
-  const vaultTotal = useSession((s) => s.vault.library?.counts[""] ?? 0);
-  const { title, body, action } = emptyState({ query, filter, folderTotal, lens, vaultTotal });
+  const { title, action } = emptyState({ query, filter, lens });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 pt-12 pb-8 text-center">
-      <div className="flex max-w-sm flex-col gap-1">
-        <p className="text-sm font-medium text-foreground">{title}</p>
-        <p className="text-sm text-muted-foreground">{body}</p>
-      </div>
+      <p className="max-w-sm text-sm font-medium text-foreground">{title}</p>
       {action === "clear-search" ? (
         <Button variant="secondary" onClick={() => setQuery("")}>
           清除搜索

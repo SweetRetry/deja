@@ -42,20 +42,20 @@ export function KeyDialog() {
         <DialogHeader className="px-6 pt-5 pb-4">
           <DialogTitle>开启按画面搜索</DialogTitle>
           <DialogDescription>
-            用一句话描述画面就能找到图，比如「雨夜的霓虹街道」。Déjà 用 Google Gemini 理解画面，需要一个你自己的 API key，可以免费申请。
+            描述画面就能找到图，比如「雨夜的霓虹街道」。需要一个免费的 Gemini API key。
           </DialogDescription>
         </DialogHeader>
 
         <ol className="flex flex-col gap-4 px-6 pb-5 text-sm">
           <li className="flex flex-col gap-2">
-            <span className="text-foreground">1. 在 Google AI Studio 登录，点「Create API key」并拷贝。</span>
+            <span className="text-foreground">1. 在 AI Studio 创建 key</span>
             <Button variant="secondary" size="sm" className="self-start" onClick={openKeyPage}>
               去 AI Studio 申请
               <ArrowSquareOutIcon aria-hidden />
             </Button>
           </li>
           <li className="flex flex-col gap-2">
-            <span className="text-foreground">2. 粘贴到这里，保存时会当场验证。</span>
+            <span className="text-foreground">2. 粘贴到这里</span>
             <KeyField
               autoFocus
               onStored={(working) => {
