@@ -20,7 +20,7 @@ export function TreeToggle({ row, onToggle, className }: { row: FolderRow; onTog
     >
       <CaretRightIcon
         aria-hidden
-        className={row.expanded ? "size-3 rotate-90 transition-transform" : "size-3 transition-transform"}
+        className={row.expanded ? "size-3.5 rotate-90 transition-transform" : "size-3.5 transition-transform"}
       />
     </button>
   );

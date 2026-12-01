@@ -55,8 +55,8 @@ function NewFolderRow({ parent, inset, onDone }: { parent: string; inset: number
   };
   return (
     <SidebarMenuItem>
-      <div className="flex h-8 items-center gap-2 pr-2" style={{ paddingLeft: inset }}>
-        <FolderSimpleIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <div className="flex h-9 items-center gap-2.5 pr-2" style={{ paddingLeft: inset }}>
+        <FolderSimpleIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
         <Input
           autoFocus
           aria-label="新文件夹名称"
@@ -79,11 +79,11 @@ function FolderActions({ onCreate }: { onCreate: () => void }) {
   const showEmpty = usePreferences((p) => p.showEmptyFolders);
   return (
     <div className="ml-auto flex items-center">
-      <Button variant="ghost" size="icon-xs" aria-label="新建文件夹" title="新建文件夹" onClick={onCreate}>
+      <Button variant="ghost" size="icon-sm" aria-label="新建文件夹" title="新建文件夹" onClick={onCreate}>
         <FolderSimplePlusIcon aria-hidden />
       </Button>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label="文件夹选项" />}>
+        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="文件夹选项" />}>
           <DotsThreeIcon aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -273,7 +273,7 @@ export function FolderNav() {
                   <TreeToggle
                     row={row}
                     onToggle={() => setToggled((state) => ({ ...state, [row.rel]: !row.expanded }))}
-                    className="top-1.5 ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    className="top-2 ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   />
                 ) : null}
               </SidebarMenuItem>,
