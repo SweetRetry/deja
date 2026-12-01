@@ -374,14 +374,7 @@ fn selfcheck_report(args: &Value) -> Result<Value, String> {
 /// The dirty flag makes the frontend rescan, which picks up the embedding work
 /// semantic search now owes, or drops it.
 fn save_settings(args: &Value) -> Result<Value, String> {
-  let (before, next) = settings::save(args)?;
-  if next.mcp != before.mcp {
-    if let Err(problem) = mcp::apply(next.mcp) {
-      // Turned back off on disk, so the next launch does not fail the same way.
-      settings::save(&json!({ "settings": settings::Settings { mcp: false, ..next } }))?;
-      return Err(problem);
-    }
-  }
+  let (_, next) = settings::save(args)?;
   DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
   serde_json::to_value(next).map_err(|e| e.to_string())
 }
@@ -858,10 +851,8 @@ pub fn run_tauri() {
     .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![command])
     .setup(|app| {
-      if settings::get().mcp {
-        // A taken port leaves the toggle on; the settings pane says so when reopened.
-        let _ = mcp::apply(true);
-      }
+      // A taken port leaves the server off; the settings pane says so.
+      let _ = mcp::start();
       Ok(tray::install(app.handle())?)
     })
     // Closing hides the window; the menu bar icon quits.

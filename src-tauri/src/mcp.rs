@@ -13,7 +13,6 @@ use base64::Engine as _;
 use serde_json::{json, Value};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 
 pub const DEFAULT_PORT: u16 = 5178;
 const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -27,40 +26,22 @@ pub fn url() -> String {
   format!("http://127.0.0.1:{}/mcp", port())
 }
 
-static STOP: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+static RUNNING: AtomicBool = AtomicBool::new(false);
 
 pub fn running() -> bool {
-  STOP.lock().expect("mcp lock").is_some()
+  RUNNING.load(Ordering::SeqCst)
 }
 
-/// Starts or stops the listener to match `enabled`. Calling it twice with the
-/// same value does nothing. Fails only when the port is taken.
-pub fn apply(enabled: bool) -> Result<(), String> {
-  let mut running = STOP.lock().expect("mcp lock");
-  match (enabled, running.take()) {
-    (true, Some(stop)) => *running = Some(stop),
-    (false, None) => {}
-    (false, Some(stop)) => {
-      stop.store(true, Ordering::SeqCst);
-      // accept() blocks; a connection wakes it to see the flag.
-      let _ = TcpStream::connect(("127.0.0.1", port()));
+/// Listens for as long as the app runs: adding the server to an agent is the
+/// consent. Fails only when the port is taken.
+pub fn start() -> Result<(), String> {
+  let listener = TcpListener::bind(("127.0.0.1", port())).map_err(|e| format!("port {} is taken: {e}", port()))?;
+  RUNNING.store(true, Ordering::SeqCst);
+  std::thread::spawn(move || {
+    for stream in listener.incoming().flatten() {
+      std::thread::spawn(move || serve(&stream));
     }
-    (true, None) => {
-      let listener = TcpListener::bind(("127.0.0.1", port())).map_err(|e| format!("port {} is taken: {e}", port()))?;
-      let stop = Arc::new(AtomicBool::new(false));
-      *running = Some(stop.clone());
-      std::thread::spawn(move || {
-        for stream in listener.incoming() {
-          if stop.load(Ordering::SeqCst) {
-            break;
-          }
-          if let Ok(stream) = stream {
-            std::thread::spawn(move || serve(&stream));
-          }
-        }
-      });
-    }
-  }
+  });
   Ok(())
 }
 

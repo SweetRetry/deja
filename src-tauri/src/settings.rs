@@ -12,13 +12,11 @@ pub struct Settings {
   /// Off: nothing goes to Gemini and no vectors are owed; search matches names,
   /// tags and notes.
   pub semantic: bool,
-  /// On: the MCP server listens on loopback while the app runs.
-  pub mcp: bool,
 }
 
 impl Default for Settings {
   fn default() -> Self {
-    Settings { semantic: true, mcp: false }
+    Settings { semantic: true }
   }
 }
 
@@ -58,7 +56,13 @@ mod tests {
 
   #[test]
   fn missing_fields_take_defaults() {
-    let parsed: Settings = serde_json::from_str(r#"{"semantic":false}"#).unwrap();
-    assert_eq!(parsed, Settings { semantic: false, ..Settings::default() });
+    let parsed: Settings = serde_json::from_str(r#"{}"#).unwrap();
+    assert_eq!(parsed, Settings::default());
+  }
+
+  #[test]
+  fn a_file_from_before_the_mcp_switch_was_dropped_still_reads() {
+    let parsed: Settings = serde_json::from_str(r#"{"semantic":false,"mcp":true}"#).unwrap();
+    assert_eq!(parsed, Settings { semantic: false });
   }
 }

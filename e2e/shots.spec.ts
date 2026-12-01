@@ -21,7 +21,7 @@ const status = (page: Page) => page.getByTestId("index-status");
 async function openVault(page: Page) {
   await openFolder(page, VAULT, { navigate: false });
   await expect(page.getByTestId("thumb").first()).toBeVisible({ timeout: 60_000 });
-  await expect(status(page)).toHaveText("索引已完成", { timeout: 240_000 });
+  await expect(status(page)).toContainText("索引已完成", { timeout: 240_000 });
 }
 
 /** Waits for the file to be previewed, so its tile is a picture and not a skeleton. */

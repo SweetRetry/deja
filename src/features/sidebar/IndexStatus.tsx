@@ -4,18 +4,16 @@ import { useShallow } from "zustand/react/shallow";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
 import { RollingNumber } from "@/components/ui/rolling-number";
-import { StatusDot } from "@/components/ui/status-dot";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { askForKey } from "@/features/settings/KeyDialog";
 import { setPaused } from "@/features/vault/commands";
 import { cn } from "@/lib/utils";
-import { indexStatus, type IndexStatus as Status } from "./index-status";
+import { indexStatus, type Tone } from "./index-status";
 
 function useStatus() {
   const vault = useSession(
     useShallow((s) => ({
       phase: s.vault.phase,
-      pausedFrom: s.vault.pausedFrom,
       progress: s.vault.progress,
       model: s.vault.model,
       settings: s.vault.settings,
@@ -24,72 +22,72 @@ function useStatus() {
   return indexStatus(vault);
 }
 
-/** The stage's progress as a hairline under its label; it grows, it never jumps. */
-function Bar({ status, count }: { status: Status; count: { done: number; total: number } }) {
-  return (
-    <span
-      role="progressbar"
-      aria-label={status.label}
-      aria-valuemin={0}
-      aria-valuemax={count.total}
-      aria-valuenow={count.done}
-      className="block h-0.5 overflow-hidden rounded-full bg-sidebar-accent"
-    >
-      <motion.span
-        className={cn("block h-full origin-left rounded-full", status.tone === "warning" ? "bg-warning" : "bg-muted-foreground")}
-        initial={false}
-        animate={{ scaleX: count.done / count.total }}
-        transition={{ duration: 0.4 }}
-      />
-    </span>
-  );
-}
+const FILL: Record<Tone, string> = {
+  muted: "bg-surface-3",
+  warning: "bg-warning-soft",
+  success: "bg-success/15",
+};
 
-/** The status part of the footer line; nothing while no folder is being worked on. */
+const INK: Record<Tone, string> = {
+  muted: "text-foreground",
+  warning: "text-warning",
+  success: "text-success",
+};
+
+/** The status part of the footer line: a capsule that fills as the index
+ *  is built; nothing while no folder is being worked on. */
 export function IndexStatus() {
   const status = useStatus();
   if (!status) return null;
 
   const pauseLabel = status.paused ? "继续索引" : "暂停索引";
-  const { hint, count } = status;
-  // The bar and the label share the footer's 32px line, so it never changes height.
-  const line = (
-    <span className="flex items-baseline gap-2">
-      <span className="min-w-0 flex-1 truncate">{status.label}</span>
-      {count ? (
-        <span className="shrink-0 text-subtle-foreground tabular-nums">
-          <RollingNumber value={count.done} />/{count.total}
+  const { hint, progress, tone } = status;
+  const capsule = cn(
+    "relative isolate flex h-7 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-md bg-sidebar-accent/60 px-2.5 text-left",
+    status.askKey && "outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring",
+  );
+  const content = (
+    <>
+      {progress === null ? null : (
+        <motion.span
+          role="progressbar"
+          aria-label={status.label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.floor(progress * 100)}
+          className={cn("absolute inset-0 -z-1 origin-left transition-colors", FILL[tone])}
+          initial={false}
+          animate={{ scaleX: progress }}
+          transition={{ duration: 0.4 }}
+        />
+      )}
+      <span className={cn("min-w-0 flex-1 truncate transition-colors", INK[tone])}>{status.label}</span>
+      {progress === null ? null : (
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          {tone === "success" ? (
+            `${status.total} 项`
+          ) : (
+            <>
+              <RollingNumber value={Math.floor(progress * 100)} />%
+            </>
+          )}
         </span>
-      ) : null}
-    </span>
+      )}
+    </>
   );
-  const content = count ? (
-    <span className="flex flex-col gap-1.5">
-      {line}
-      <Bar status={status} count={count} />
-    </span>
-  ) : (
-    line
-  );
-  // What only the user can fix makes the label a button that asks for the key.
+  // What only the user can fix makes the capsule a button that asks for the key.
   const label = status.askKey ? (
-    <button
-      type="button"
-      data-testid="index-status"
-      onClick={askForKey}
-      className="min-w-0 flex-1 text-left underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:underline"
-    >
+    <button type="button" data-testid="index-status" onClick={askForKey} className={capsule}>
       {content}
     </button>
   ) : (
-    <span className="min-w-0 flex-1" data-testid="index-status">
+    <span data-testid="index-status" className={capsule}>
       {content}
     </span>
   );
 
   return (
     <>
-      {count ? null : <StatusDot tone={status.tone} />}
       {hint ? (
         <Tooltip>
           <TooltipTrigger render={label} />
@@ -98,7 +96,8 @@ export function IndexStatus() {
       ) : (
         label
       )}
-      <Tooltip>
+      {tone === "success" ? null : (
+        <Tooltip>
         <TooltipTrigger
           render={
             <Button
@@ -113,7 +112,8 @@ export function IndexStatus() {
           {status.paused ? <PlayIcon aria-hidden /> : <PauseIcon aria-hidden />}
         </TooltipTrigger>
         <TooltipContent>{pauseLabel}</TooltipContent>
-      </Tooltip>
+        </Tooltip>
+      )}
     </>
   );
 }

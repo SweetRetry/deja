@@ -135,7 +135,7 @@ test("a key that gemini refuses stays refused; a forgotten key is unknown", () =
 });
 
 test("close clears the folder but keeps gemini's state and the settings", () => {
-  const settings = { semantic: true, mcp: false };
+  const settings = { semantic: true };
   const closed = run(
     [{ type: "SETTINGS", settings }, { type: "KEY_SET", status: { key: "x7Qa", failure: null } }, { type: "CLOSE" }],
     ready,

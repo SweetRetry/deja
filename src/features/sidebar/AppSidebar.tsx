@@ -46,8 +46,8 @@ export function AppSidebar() {
 
       {/* Before a folder is open the welcome table carries the settings, so
           there is one settings button, and one ⌘, binding, at a time. */}
-      <SidebarFooter className="gap-1 px-4 pb-3">
-        <div className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
+      <SidebarFooter className="gap-1 px-3 pb-3">
+        <div className="flex h-8 items-center gap-1 text-xs text-muted-foreground">
           <IndexStatus />
           <div className="ml-auto">{path ? <SettingsDialog /> : null}</div>
         </div>

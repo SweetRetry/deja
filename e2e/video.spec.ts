@@ -33,7 +33,7 @@ test("悬停视频时原地播放，移开后回到静帧", async ({ page }) => 
   await openFolder(page);
   const tile = page.locator(`[data-rel-path="${REL_PATH}"]`);
   await expect(tile).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("index-status")).toHaveText("索引已完成", { timeout: 150_000 });
+  await expect(page.getByTestId("index-status")).toContainText("索引已完成", { timeout: 150_000 });
   // The wall re-sorts once the first search answers, moving tiles under the
   // pointer; wait until this one has stopped before asking it to play.
   let last = "";

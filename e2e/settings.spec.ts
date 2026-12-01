@@ -4,7 +4,7 @@ import { openFolder } from "./helpers";
 // Relative to baseURL: vite proxies /api to the e2e backend.
 const API = "/api";
 /** What e2e:api starts with: no Gemini calls, so the suite runs offline. */
-const DEFAULTS = { semantic: false, mcp: false };
+const DEFAULTS = { semantic: false };
 
 async function openVault(page: Page) {
   await openFolder(page);
@@ -40,7 +40,6 @@ test("没有 API key 时弹出填写窗口，选暂不使用就关掉语义搜�
   await expect(prompt).toBeHidden();
 
   await openSettings(page);
-  await page.getByRole("tab", { name: "搜索" }).click();
   await expect(page.getByRole("group", { name: "按画面内容搜索" }).getByRole("button", { name: "关闭" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Gemini API key")).toHaveCount(0);
   await page.keyboard.press("Escape");

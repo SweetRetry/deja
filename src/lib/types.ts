@@ -53,7 +53,7 @@ export type VaultView = {
 };
 
 /** App-wide choices, in settings.json under the app's data dir (settings.rs). */
-export type AppSettings = { semantic: boolean; mcp: boolean };
+export type AppSettings = { semantic: boolean };
 
 /** Why Gemini gave no vectors (model.rs Failure). Each holds calls back for a while. */
 export type ModelFailure = "badKey" | "region" | "quota" | "unreachable" | "rejected";
