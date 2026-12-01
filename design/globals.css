@@ -73,6 +73,7 @@
   --input: oklch(0.865 0.007 286.3);
   --ring: oklch(0.530 0.125 154.8);
   --ring-soft: oklch(0.530 0.125 154.8 / 0.18);
+  --selection: oklch(0.530 0.125 154.8 / 0.2);
   --sidebar: oklch(0.965 0.003 286.3);
   --sidebar-foreground: oklch(0.512 0.008 286.1);
   --sidebar-primary: oklch(0.530 0.125 154.8); /* = primary */
@@ -124,6 +125,7 @@
   --input: oklch(0.402 0.003 286.3);
   --ring: oklch(0.712 0.164 154.1);
   --ring-soft: oklch(0.712 0.164 154.1 / 0.22);
+  --selection: oklch(0.712 0.164 154.1 / 0.3);
   --sidebar: oklch(0.201 0.004 286.0);
   --sidebar-foreground: oklch(0.681 0.007 286.2);
   --sidebar-primary: oklch(0.712 0.164 154.1); /* = primary */
@@ -208,6 +210,9 @@
   }
   body {
     @apply bg-background text-foreground font-sans;
+  }
+  ::selection {
+    background-color: var(--selection);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
