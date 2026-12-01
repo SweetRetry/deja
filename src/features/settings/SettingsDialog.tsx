@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { GearSixIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Tabs } from "@base-ui/react/tabs";
+import { motion } from "motion/react";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { Slider } from "@/components/ui/slider";
 import { openKeyPage, saveSettings } from "@/features/vault/commands";
@@ -69,14 +71,13 @@ function Row({ label, hint, children }: { label: string; hint?: React.ReactNode;
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col">
-      <h2 className="pb-1 text-xs font-medium text-muted-foreground">{title}</h2>
-      {children}
-    </section>
-  );
-}
+const PAGES = [
+  { value: "appearance", label: "外观" },
+  { value: "search", label: "搜索" },
+  { value: "mcp", label: "MCP" },
+] as const;
+
+type Page = (typeof PAGES)[number]["value"];
 
 function AppearanceSection() {
   const theme = usePreferences((p) => p.theme);
@@ -85,7 +86,7 @@ function AppearanceSection() {
   const showNames = usePreferences((p) => p.showNames);
   const showEmptyFolders = usePreferences((p) => p.showEmptyFolders);
   return (
-    <Section title="外观">
+    <>
       <Row label="主题">
         <Segmented label="主题" options={THEMES} value={theme} onChange={(next) => setPreferences({ theme: next })} />
       </Row>
@@ -111,7 +112,7 @@ function AppearanceSection() {
           onChange={(next) => setPreferences({ showEmptyFolders: next })}
         />
       </Row>
-    </Section>
+    </>
   );
 }
 
@@ -169,7 +170,7 @@ function KeyRow() {
 
 function SemanticSection({ settings }: { settings: AppSettings }) {
   return (
-    <Section title="语义搜索">
+    <>
       <Row label="按画面内容搜索" hint={settings.semantic ? "缩略图和搜索词会发给 Google。" : undefined}>
         <Segmented
           label="按画面内容搜索"
@@ -180,7 +181,7 @@ function SemanticSection({ settings }: { settings: AppSettings }) {
       </Row>
       {settings.semantic ? <KeyRow /> : null}
       {settings.semantic ? <MatchRows /> : null}
-    </Section>
+    </>
   );
 }
 
@@ -234,11 +235,8 @@ function McpSection({ settings }: { settings: AppSettings }) {
   const url = useMcpUrl();
   const command = url ? `claude mcp add --transport http deja ${url}` : null;
   return (
-    <Section title="MCP">
-      <Row
-        label="允许本机 Agent 访问"
-        hint={settings.mcp ? "Agent 不能删除或移动文件。" : undefined}
-      >
+    <>
+      <Row label="允许本机 Agent 访问">
         <Segmented
           label="允许本机 Agent 访问"
           options={SEMANTIC}
@@ -251,19 +249,18 @@ function McpSection({ settings }: { settings: AppSettings }) {
           <CopyButton text={command}>拷贝命令</CopyButton>
         </Row>
       ) : null}
-    </Section>
+    </>
   );
 }
 
-/** Set-and-forget decisions: how the window looks, and whether pictures go to
- *  Gemini. Every change applies at once. */
+/** Set-and-forget decisions, one page each: how the window looks, how search
+ *  works, what local agents may do. Every change applies at once. */
 export function SettingsDialog() {
   const [open, setOpen] = useState(false);
-  // Null until the backend answers; the sections that need it wait.
+  // Kept while the app runs, so reopening lands where the user left off.
+  const [page, setPage] = useState<Page>("appearance");
+  // Null until the backend answers; the pages that need it wait.
   const settings = useSession((s) => s.vault.settings);
-  // Focus lands on the body, not on the first switch, so opening draws no ring
-  // and the arrow keys scroll a body that overflows a short window.
-  const body = useRef<HTMLDivElement | null>(null);
   useHotkey("mod+,", () => setOpen(true), { whileTyping: true });
 
   return (
@@ -271,15 +268,48 @@ export function SettingsDialog() {
       <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="设置" />}>
         <GearSixIcon aria-hidden />
       </DialogTrigger>
-      <DialogContent data-testid="settings" initialFocus={body} className="gap-0 p-0">
-        <DialogHeader className="h-12 shrink-0 justify-center pr-12 pl-6">
-          <DialogTitle>设置</DialogTitle>
-        </DialogHeader>
-        <div ref={body} tabIndex={-1} className="flex min-h-0 flex-col gap-5 overflow-y-auto px-6 pt-1 pb-5 outline-none">
-          <AppearanceSection />
-          {settings ? <SemanticSection settings={settings} /> : null}
-          {settings ? <McpSection settings={settings} /> : null}
-        </div>
+      <DialogContent data-testid="settings" className="h-96 max-w-2xl gap-0 overflow-hidden p-0">
+        <Tabs.Root
+          orientation="vertical"
+          value={page}
+          onValueChange={(next: Page) => setPage(next)}
+          className="flex min-h-0 flex-1"
+        >
+          <div className="flex w-44 shrink-0 flex-col bg-sidebar px-2">
+            <DialogTitle className="flex h-12 items-center px-2 text-sm">设置</DialogTitle>
+            <Tabs.List className="flex flex-col gap-0.5">
+              {PAGES.map((item) => (
+                <Tabs.Tab
+                  key={item.value}
+                  value={item.value}
+                  className="relative isolate flex h-8 items-center rounded-sm px-2 text-left text-sm text-sidebar-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-active:text-sidebar-accent-foreground"
+                >
+                  {page === item.value ? (
+                    <motion.span
+                      layoutId="settings-page"
+                      aria-hidden
+                      className="absolute inset-0 -z-1 rounded-sm bg-sidebar-accent"
+                      transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+                    />
+                  ) : null}
+                  {item.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </div>
+          {PAGES.map((item) => (
+            <Tabs.Panel
+              key={item.value}
+              value={item.value}
+              className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pb-5 outline-none"
+            >
+              <h2 className="flex h-12 shrink-0 items-center pr-8 text-sm font-medium">{item.label}</h2>
+              {item.value === "appearance" ? <AppearanceSection /> : null}
+              {item.value === "search" && settings ? <SemanticSection settings={settings} /> : null}
+              {item.value === "mcp" && settings ? <McpSection settings={settings} /> : null}
+            </Tabs.Panel>
+          ))}
+        </Tabs.Root>
       </DialogContent>
     </Dialog>
   );

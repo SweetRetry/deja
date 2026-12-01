@@ -6,6 +6,7 @@ export type Tone = "success" | "warning" | "muted";
 export type IndexStatus = {
   tone: Tone;
   label: string;
+  /** How far the current stage is; the footer draws it as a bar. */
   count?: { done: number; total: number };
   /** Why semantic indexing stopped, shown on hover. */
   hint: string | null;
@@ -16,7 +17,7 @@ export type IndexStatus = {
   paused: boolean;
 };
 
-type Input = Pick<VaultState, "phase" | "progress" | "model" | "settings">;
+type Input = Pick<VaultState, "phase" | "pausedFrom" | "progress" | "model" | "settings">;
 
 function geminiState({ model, settings }: Input): { hint: string | null; askKey: boolean } {
   if (!settings?.semantic || model.key === undefined) return { hint: null, askKey: false };
@@ -25,11 +26,18 @@ function geminiState({ model, settings }: Input): { hint: string | null; askKey:
   return { hint: MODEL_FAILURE_TEXT[model.health], askKey: model.health === "badKey" };
 }
 
+/** A stage that has nothing left has no bar to show. */
+function unfinished(done: number, total: number) {
+  return done < total ? { done, total } : undefined;
+}
+
 /** What the sidebar footer says about background work; null when no folder is being worked on. */
 export function indexStatus(vault: Input): IndexStatus | null {
-  const { phase, progress, model } = vault;
+  const { phase, pausedFrom, progress, model } = vault;
   const gemini = geminiState(vault);
   const base = { ...gemini, pausable: phase !== "opening" && phase !== "scoping", paused: phase === "paused" };
+  const previews = unfinished(progress.indexed, progress.total);
+  const vectors = unfinished(progress.embedded, progress.total);
 
   switch (phase) {
     case "idle":
@@ -41,13 +49,13 @@ export function indexStatus(vault: Input): IndexStatus | null {
       // Nothing runs until the user answers, so Gemini has nothing to say either.
       return { ...base, hint: null, askKey: false, tone: "muted", label: "等待选择索引范围" };
     case "paused":
-      return { ...base, tone: "warning", label: "索引已暂停" };
+      return { ...base, tone: "warning", label: "索引已暂停", count: pausedFrom === "embedding" ? vectors : previews };
     case "deriving":
-      return { ...base, tone: "muted", label: "生成预览", count: { done: progress.indexed, total: progress.total } };
+      return { ...base, tone: "muted", label: "生成预览", count: previews };
     case "embedding":
-      if (model.key === null) return { ...base, tone: "warning", label: "等待 API key" };
-      if (gemini.hint) return { ...base, tone: "warning", label: "语义索引已暂停" };
-      return { ...base, tone: "muted", label: "建立语义索引", count: { done: progress.embedded, total: progress.total } };
+      if (model.key === null) return { ...base, tone: "warning", label: "等待 API key", count: vectors };
+      if (gemini.hint) return { ...base, tone: "warning", label: "语义索引已暂停", count: vectors };
+      return { ...base, tone: "muted", label: "建立语义索引", count: vectors };
     case "ready":
       return { ...base, tone: "success", label: "索引已完成" };
   }

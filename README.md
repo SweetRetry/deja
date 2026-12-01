@@ -38,7 +38,7 @@ Déjà 把「找到那张图」压成两件事。文件夹本身就是分类，�
 
 1. 打开 [Google AI Studio 的 API key 页面](https://aistudio.google.com/apikey)，用 Google 账号登录。
 2. 点「Create API key」，拷贝生成的 key。
-3. 回到 Déjà，按 `⌘,` 打开设置。在「语义搜索」下把 key 粘进「Gemini API key」，点「保存」。
+3. 回到 Déjà，按 `⌘,` 打开设置。在「搜索」页把 key 粘进「Gemini API key」，点「保存」。
 
 保存时 Déjà 会拿这把 key 试一次，提示「可用」就好了。设置里的「去 AI Studio 申请」也会打开同一个页面。key 存在 macOS 钥匙串里，不写进任何文件，界面上只显示末四位。
 

@@ -5,6 +5,7 @@ import { indexStatus } from "./index-status.ts";
 const settings = { semantic: true, mcp: false };
 const base = {
   phase: "ready",
+  pausedFrom: null,
   progress: { indexed: 10, embedded: 10, total: 10, remaining: 0 },
   model: { key: "x7Qa", health: "ready" },
   settings,
@@ -45,7 +46,7 @@ test("no key stops semantic indexing and asks for one", () => {
   const status = indexStatus({ ...embedding, model: { key: null, health: "unknown" } });
   assert.equal(status?.label, "等待 API key");
   assert.equal(status?.tone, "warning");
-  assert.equal(status?.count, undefined);
+  assert.deepEqual(status?.count, { done: 4, total: 10 });
   assert.equal(status?.askKey, true);
 });
 
@@ -59,11 +60,13 @@ test("a refused key asks for another; a spent quota only waits", () => {
   assert.equal(spent?.askKey, false);
 });
 
-test("paused is a warning with no count", () => {
-  const status = indexStatus({ ...base, phase: "paused" });
+test("a pause keeps the bar of the stage it stopped", () => {
+  const status = indexStatus({ ...embedding, phase: "paused", pausedFrom: "embedding" });
   assert.equal(status?.label, "索引已暂停");
   assert.equal(status?.tone, "warning");
   assert.equal(status?.paused, true);
+  assert.deepEqual(status?.count, { done: 4, total: 10 });
+  assert.equal(indexStatus({ ...base, phase: "paused", pausedFrom: "deriving" })?.count, undefined);
 });
 
 test("nothing to ask when semantic search is off or the key is still loading", () => {

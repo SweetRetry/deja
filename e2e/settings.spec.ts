@@ -40,6 +40,7 @@ test("没有 API key 时弹出填写窗口，选暂不使用就关掉语义搜�
   await expect(prompt).toBeHidden();
 
   await openSettings(page);
+  await page.getByRole("tab", { name: "搜索" }).click();
   await expect(page.getByRole("group", { name: "按画面内容搜索" }).getByRole("button", { name: "关闭" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Gemini API key")).toHaveCount(0);
   await page.keyboard.press("Escape");
