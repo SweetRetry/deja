@@ -1,8 +1,5 @@
 import { Fragment } from "react";
-import { MagnifyingGlassPlusIcon } from "@phosphor-icons/react";
 import { usePicked, useSelectedEntry } from "@/app/selectors";
-import { Button } from "@/components/ui/button";
-import { findSimilar } from "@/features/browse/commands";
 import { InspectorHeader } from "./InspectorHeader";
 import { NoteField } from "./NoteField";
 import { Palette } from "./Palette";
@@ -29,13 +26,7 @@ export function Inspector() {
     <aside className="relative isolate h-full w-full" aria-label="检视面板" data-entry={entry.relPath}>
       <InspectorHeader entry={entry} />
       <div className="flex h-full flex-col gap-6 overflow-y-auto px-6 pt-16 pb-6">
-        <div className="flex flex-col gap-3">
-          <Preview entry={entry} />
-          <Button variant="secondary" className="w-full" onClick={() => void findSimilar(entry.relPath)}>
-            <MagnifyingGlassPlusIcon aria-hidden />
-            查找相似素材
-          </Button>
-        </div>
+        <Preview entry={entry} />
         <Palette entry={entry} />
         <Properties entry={entry} />
         {/* Drafts belong to one file: a new selection starts them fresh. */}

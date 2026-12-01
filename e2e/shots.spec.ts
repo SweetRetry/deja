@@ -53,7 +53,9 @@ test("README pictures", async ({ page, request }) => {
   await selectHero(page);
   await shot(page, "02-wall");
 
-  await page.getByRole("button", { name: "查找相似素材" }).click();
+  const hero = page.locator(`[data-rel-path="${await page.locator("aside[data-entry]").getAttribute("data-entry")}"]`);
+  await hero.hover();
+  await hero.locator("..").getByRole("button", { name: "查找相似素材" }).click();
   await expect(page.getByText("相似素材", { exact: true })).toBeVisible();
   await expect(page.getByTestId("thumb").first()).toBeVisible();
   await page.waitForTimeout(1500);

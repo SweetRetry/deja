@@ -85,8 +85,9 @@ test("评分与备注写进 frontmatter", async ({ page }) => {
 
 test("以图找图把近似重复排在第一位", async ({ page }) => {
   await openVault(page);
-  await selectImage(page, "摄影/人像/黄昏逆光-01.jpg");
-  await page.getByRole("button", { name: "查找相似素材" }).click();
+  const source = page.locator('[data-rel-path="摄影/人像/黄昏逆光-01.jpg"]');
+  await source.hover();
+  await source.locator("..").getByRole("button", { name: "查找相似素材" }).click();
   await expect(page.getByRole("heading", { name: "相似素材" })).toBeVisible();
   await expect(page.getByTestId("thumb").first()).toHaveAttribute(
     "data-rel-path",
