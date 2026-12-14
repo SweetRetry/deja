@@ -364,7 +364,7 @@ fn locate(req: EntryRequest) -> Result<Value, String> {
   crate::with_engine(|engine| {
     crate::entry_view(engine, &req.rel_path).map(|_| ()).ok_or_else(|| format!("{} is not in the vault", req.rel_path))
   })?;
-  Ok(json!({ "ok": true, "shown": crate::tray::locate(&req.rel_path) }))
+  Ok(json!({ "ok": true, "shown": crate::locate_entry(&req.rel_path) }))
 }
 
 #[cfg(test)]

@@ -72,7 +72,7 @@ claude mcp add --transport http deja http://127.0.0.1:5178/mcp
 
 工具有五个，`vault_info`、`search_assets`、`get_asset`（附缩略图）、`find_similar`、`update_asset`（改标签、评分、备注）。没有删除或移动文件的工具。服务只监听本机，Host 或 Origin 不是本机的请求会被拒绝。它跑在应用进程里，和窗口共用同一个索引和同一把 Gemini key，所以应用要开着，并且打开了文件夹。
 
-关闭窗口不会退出。应用回到菜单栏继续盯着文件夹，从菜单栏图标可以叫回窗口、打开最近的文件夹，或者退出。
+关闭窗口不会退出。应用留在程序坞继续盯着文件夹，点击程序坞图标可以叫回窗口，按 `⌘Q` 退出。
 
 ## 数据放在哪里
 
@@ -162,7 +162,7 @@ src/              前端。按功能切：browse、wall、inspector、viewer、s
 src/app/          会话状态与会话机（单 store，reducer 决定哪些事件在哪个阶段被接受）
 src-tauri/src/    后端。scan 扫描、thumb 缩略图、color 主色、meta Markdown、scope 范围、
                   search 排序、vectors sqlite-vec、model Gemini 客户端、keychain API key、
-                  import 导入、tray 菜单栏
+                  import 导入
 e2e/              Playwright 用例；shots.spec.ts 产图
 scripts/          素材库、截图、宣传动画的生成脚本
 promo/            宣传动画的时间线页面；mg.html 是带配乐的宣传片
@@ -175,7 +175,7 @@ DESIGN.md         设计语言：颜色、字阶、间距、组件差异、动�
 
 诚实说明，不打算藏。
 
-- **只做过 macOS**。菜单栏图标、红绿灯位置、`titleBarStyle: Overlay` 都是 macOS 的写法。
+- **只做过 macOS**。红绿灯位置、`titleBarStyle: Overlay` 都是 macOS 的写法。
 - **语义搜索要联网，要一把 Gemini API key**。没有 key、key 无效、额度用完或连不上时，搜索按关键词排序，侧栏会说明原因，能用了以后自动继续。
 - **音频不索引**。视频能扫、能预览、能播，音频文件不进素材墙。
 - **新库首次索引受网速和额度限制**。一次请求嵌入 8 张缩略图，实测 11 张图 7.7 秒。图多的库第一次要多等一会儿，之后只算新增的图。

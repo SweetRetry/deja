@@ -14,14 +14,13 @@ pub mod scope;
 pub mod search;
 pub mod settings;
 pub mod thumb;
-pub mod tray;
 pub mod vectors;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 pub const IMAGE_EXTS: &[&str] = &[
   "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp", "avif",
@@ -191,7 +190,6 @@ fn remember_vault(path: &str) {
     config_path(),
     serde_json::to_string_pretty(&json!({ "recent": recent })).unwrap_or_default(),
   );
-  tray::refresh();
 }
 
 fn cache_path(root: &Path) -> PathBuf {
@@ -852,34 +850,59 @@ fn index_slice(args: &Value) -> Result<Value, String> {
   })
 }
 
+const LOCATE_EVENT: &str = "locate-entry";
+static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+
+fn show_window(app: &tauri::AppHandle) {
+  use tauri::Manager as _;
+  if let Some(window) = app.get_webview_window("main") {
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+  }
+}
+
+pub(crate) fn locate_entry(rel_path: &str) -> bool {
+  use tauri::Emitter as _;
+  let Some(app) = APP.get() else { return false };
+  let handle = app.clone();
+  let rel_path = rel_path.to_string();
+  let _ = app.run_on_main_thread(move || {
+    show_window(&handle);
+    let _ = handle.emit(LOCATE_EVENT, rel_path);
+  });
+  true
+}
+
 pub fn run_tauri() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![command])
     .setup(|app| {
       use tauri::Manager as _;
+      let _ = APP.set(app.handle().clone());
       if let Ok(resource_dir) = app.path().resource_dir() {
         clip::set_resource_dir(resource_dir);
         clip::sync_if_installed();
       }
       // A taken port leaves the server off; the settings pane says so.
       let _ = mcp::start();
-      Ok(tray::install(app.handle())?)
+      Ok(())
     })
-    // Closing hides the window; the menu bar icon quits.
     .on_window_event(|window, event| {
+      #[cfg(target_os = "macos")]
       if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         api.prevent_close();
         let _ = window.hide();
       }
+      let _ = (window, event);
     })
     .build(tauri::generate_context!())
     .expect("error while building the app")
     .run(|app, event| {
-      // A Dock click brings back the window that closing hid.
       #[cfg(target_os = "macos")]
       if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
-        tray::show_window(app);
+        show_window(app);
       }
       let _ = (app, event);
     });
