@@ -1,5 +1,6 @@
 import { PauseIcon, PlayIcon } from "@phosphor-icons/react";
-import { motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useShallow } from "zustand/react/shallow";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
@@ -34,11 +35,34 @@ const INK: Record<Tone, string> = {
   success: "text-success",
 };
 
+/** How long "索引已完成" stays before the footer clears. Finished is not news;
+ *  the capsule stays only while there is work to watch or a problem to fix. */
+const DONE_LINGER_MS = 3000;
+
 /** The status part of the footer line: a capsule that fills as the index
- *  is built; nothing while no folder is being worked on. */
+ *  is built, says it finished, then leaves; nothing while no folder is being worked on. */
 export function IndexStatus() {
   const status = useStatus();
-  if (!status) return null;
+  const done = status?.tone === "success";
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    setSettled(false);
+    if (!done) return;
+    const timer = setTimeout(() => setSettled(true), DONE_LINGER_MS);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return (
+    <AnimatePresence initial={false}>
+      {status && !settled ? (
+        <motion.div key="status" exit={{ opacity: 0 }} className="flex min-w-0 flex-1 items-center gap-1">
+          <StatusLine status={status} />
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+function StatusLine({ status }: { status: NonNullable<ReturnType<typeof useStatus>> }) {
 
   const pauseLabel = status.paused ? "继续索引" : "暂停索引";
   const { hint, progress, tone } = status;

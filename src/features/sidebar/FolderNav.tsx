@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CopyIcon, DotsThreeIcon, FolderSimpleIcon, FolderSimplePlusIcon, ImagesIcon, TrayIcon } from "@phosphor-icons/react";
+import { CopyIcon, DotsThreeIcon, FolderSimplePlusIcon, ImagesIcon, TrayIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { createFolder, filterWall, findDuplicates, moveEntries } from "@/features/browse/commands";
 import { carriesEntries, droppedEntries } from "@/features/browse/drag";
@@ -23,12 +23,21 @@ import {
 } from "@/components/ui/sidebar";
 import { Input } from "@/components/ui/input";
 import { RollingNumber } from "@/components/ui/rolling-number";
+import { cn } from "@/lib/utils";
 import { folderRows, gutter as gutterOf, INDENT, openAncestors, visibleFolders } from "./folder-tree";
 import { TreeToggle } from "./TreeToggle";
 
-function Count({ value }: { value: number }) {
+/** `quiet` keeps a folder's count out of sight until its row is pointed at or
+ *  focused, so a long tree reads as names, not a column of numbers. */
+function Count({ value, quiet = false }: { value: number; quiet?: boolean }) {
   return (
-    <span className="ml-auto shrink-0 text-xs text-subtle-foreground">
+    <span
+      className={cn(
+        "ml-auto shrink-0 text-xs text-subtle-foreground",
+        quiet &&
+          "opacity-0 transition-opacity group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100",
+      )}
+    >
       <RollingNumber value={value} />
     </span>
   );
@@ -56,7 +65,6 @@ function NewFolderRow({ parent, inset, onDone }: { parent: string; inset: number
   return (
     <SidebarMenuItem>
       <div className="flex h-9 items-center gap-2.5 pr-2" style={{ paddingLeft: inset }}>
-        <FolderSimpleIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
         <Input
           autoFocus
           aria-label="新文件夹名称"
@@ -108,10 +116,11 @@ const DRAG_OPEN_DELAY = 600;
 function FolderButton({
   rel,
   name,
-  icon = <FolderSimpleIcon aria-hidden />,
+  icon,
   active,
   inset,
   count,
+  quiet = false,
   onOpen,
   onHover,
 }: {
@@ -121,6 +130,7 @@ function FolderButton({
   active: boolean;
   inset?: number;
   count: number;
+  quiet?: boolean;
   onOpen: () => void;
   onHover?: () => void;
 }) {
@@ -161,7 +171,7 @@ function FolderButton({
     >
       {icon}
       <span className="truncate">{name}</span>
-      <Count value={count} />
+      <Count value={count} quiet={quiet && !active} />
     </SidebarMenuButton>
   );
 }
@@ -221,7 +231,7 @@ export function FolderNav() {
             <SidebarMenuButton isActive={lens === "duplicates"} onClick={() => void findDuplicates()}>
               <CopyIcon aria-hidden />
               <span className="truncate">重复素材</span>
-              {copies === null ? null : <Count value={copies} />}
+              {copies ? <Count value={copies} /> : null}
             </SidebarMenuButton>
           </SidebarMenuItem>
           {/* Files dropped at the root are in no folder, so only 全部素材 would
@@ -259,6 +269,7 @@ export function FolderNav() {
                       active={active === row.rel}
                       inset={8 + gutter + row.depth * INDENT}
                       count={counts?.[row.rel] ?? 0}
+                      quiet
                       onOpen={() => filterWall({ folder: row.rel, direct: false })}
                       onHover={() => setToggled((state) => (row.hasChildren && !row.expanded ? { ...state, [row.rel]: true } : state))}
                     />

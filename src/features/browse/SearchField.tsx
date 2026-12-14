@@ -1,9 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import { useHotkey } from "@/lib/use-hotkey";
 import { cn } from "@/lib/utils";
 import { setQuery } from "./commands";
@@ -11,7 +10,6 @@ import { setQuery } from "./commands";
 export function SearchField() {
   const query = useSession((s) => s.browse.query);
   const input = useRef<HTMLInputElement>(null);
-  const [focused, setFocused] = useState(false);
 
   const focus = () => {
     input.current?.focus();
@@ -31,8 +29,6 @@ export function SearchField() {
         ref={input}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
           setQuery("");
@@ -55,11 +51,7 @@ export function SearchField() {
         >
           <XIcon aria-hidden />
         </Button>
-      ) : focused ? null : (
-        <Kbd aria-hidden className="absolute top-1/2 right-2 -translate-y-1/2">
-          ⌘F
-        </Kbd>
-      )}
+      ) : null}
     </div>
   );
 }
