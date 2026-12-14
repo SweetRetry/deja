@@ -7,6 +7,7 @@ import { api } from "@/lib/bridge";
 import { humanError } from "@/lib/errors";
 import { writeStored } from "@/lib/storage";
 import { semanticOn } from "@/features/vault/machine";
+import { searchFilter } from "./filter";
 import { classify, type SearchInputs } from "./search-intent";
 
 const DEBOUNCE = 160;
@@ -15,7 +16,7 @@ async function search(quiet: boolean) {
   dispatch({ type: "SEARCH_STARTED", quiet });
   const { request, query, filter, sort, ranking } = session().browse;
   try {
-    const response = await api.search(query, filter, sort, ranking === "semantic");
+    const response = await api.search(query, searchFilter(query, filter), sort, ranking === "semantic");
     dispatch({ type: "RESULTS", request, response });
     if (response.modelError) dispatch({ type: "MODEL_FAILED", failure: response.modelError });
     else if (response.semantic) dispatch({ type: "MODEL_READY" });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession, type Session } from "@/app/store";
 import { useRoot, useScores, useWallEntries, useWallLoading } from "@/app/selectors";
 import { clearPicked, openViewer, pickAll, select } from "@/features/browse/commands";
@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { DuplicateGroup, Entry } from "@/lib/types";
 import { useHotkey } from "@/lib/use-hotkey";
 import { cn } from "@/lib/utils";
+import { FolderShelf, useFolderCards } from "./FolderShelf";
 import { CAPTION_HEIGHT, GAP, layout, step, WALL_PAD } from "./layout";
 import { Tile } from "./Tile";
 import { TileMenu } from "./TileMenu";
@@ -73,6 +74,15 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
   const root = useRoot();
   const dimUnder = usePreferences((p) => (p.belowMatch === "dim" ? p.minMatch : 0));
   const { viewport, attach, box, scrollTop } = useViewport();
+  const width = Math.max(0, box.width - 2 * WALL_PAD.x);
+  const cards = useFolderCards();
+  // The tiles start under the folder cards; their own coordinates begin at 0.
+  const [shelf, setShelf] = useState(0);
+  const measureShelf = useCallback((node: HTMLDivElement) => {
+    const observer = new ResizeObserver(() => setShelf(node.offsetHeight));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     viewport.current?.scrollTo({ top: 0 });
@@ -84,15 +94,15 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
   const { placed, height } = useMemo(
     () =>
       layout(entries, {
-        width: Math.max(0, box.width - 2 * WALL_PAD.x),
+        width,
         cell,
         uniform: mode === "grid",
         caption: CAPTION_HEIGHT,
         breaks,
       }),
-    [entries, box.width, cell, mode, breaks],
+    [entries, width, cell, mode, breaks],
   );
-  useReveal(viewport, placed);
+  useReveal(viewport, placed, shelf);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -111,8 +121,8 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
     if (next) select(next, true);
   };
 
-  const top = scrollTop - OVERSCAN;
-  const bottom = scrollTop + box.height + OVERSCAN;
+  const top = scrollTop - shelf - OVERSCAN;
+  const bottom = scrollTop - shelf + box.height + OVERSCAN;
   return (
     <TileMenu className={cn("flex min-h-0 flex-1 flex-col transition-opacity", pending && "opacity-60")}>
       {/* The scroll box is mounted before the files are, so the wall is measured
@@ -125,10 +135,13 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
         data-testid="grid"
         data-layout={mode}
       >
+        <div ref={measureShelf}>
+          <FolderShelf cards={cards} width={width} cell={cell} files={entries.length} />
+        </div>
         {entries.length === 0 ? (
           loading ? (
             <WallSkeleton cell={cell} />
-          ) : (
+          ) : cards.length > 0 ? null : (
             <div className="flex min-h-full flex-col">{empty}</div>
           )
         ) : (

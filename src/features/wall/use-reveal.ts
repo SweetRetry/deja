@@ -3,11 +3,12 @@ import { session, useSession } from "@/app/store";
 import { CAPTION_HEIGHT, type Placed } from "./layout";
 
 /**
- * Scrolls a requested tile into view and gives it the keyboard. The tile may
+ * Scrolls a requested tile into view and gives it the keyboard. `offset` is
+ * how far the tiles start below the scroll box's padding. The tile may
  * not be on the wall yet (a locate can clear the search first), so this waits
  * for a layout that has it, then handles each request once.
  */
-export function useReveal(viewport: React.RefObject<HTMLDivElement | null>, placed: Placed[]) {
+export function useReveal(viewport: React.RefObject<HTMLDivElement | null>, placed: Placed[], offset: number) {
   const reveal = useSession((s) => s.browse.reveal);
   const handled = useRef(0);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function useReveal(viewport: React.RefObject<HTMLDivElement | null>, plac
     const style = getComputedStyle(element);
     const paddingTop = parseFloat(style.paddingTop) || 0;
     const paddingBottom = parseFloat(style.paddingBottom) || 0;
-    const top = paddingTop + tile.y;
+    const top = paddingTop + offset + tile.y;
     if (reveal.align === "center") {
       element.scrollTo({ top: Math.max(0, top + tile.height / 2 - element.clientHeight / 2), behavior: "smooth" });
       return;
@@ -33,5 +34,5 @@ export function useReveal(viewport: React.RefObject<HTMLDivElement | null>, plac
     element
       .querySelector<HTMLElement>(`[data-rel-path="${CSS.escape(reveal.relPath)}"]`)
       ?.focus({ preventScroll: true });
-  }, [viewport, reveal, placed]);
+  }, [viewport, reveal, placed, offset]);
 }

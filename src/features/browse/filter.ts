@@ -2,7 +2,7 @@
 // button, the empty state and locate all agree.
 import { COLOR_PRESETS, emptyFilter, type Filter, type Kind } from "../../lib/types.ts";
 
-/** The files at the vault's root, which sit in no folder. */
+/** The files at the vault's root, which sit in no folder; the root page names them so. */
 export const UNFILED = "未归档";
 
 /** Filters the user narrows with; the folder and tag scope the view instead. */
@@ -29,6 +29,13 @@ export function clearNarrowing(filter: Filter): Filter {
 /** No query and nothing narrowing: the wall is a folder as it is on disk. */
 export function isPlainFolder(query: string, filter: Filter): boolean {
   return query.trim() === "" && !isFiltering(filter) && filter.tag === "";
+}
+
+/** What to ask the index for. A folder page lists its own files; a search or a
+ *  narrowing filter on it reaches into the subfolders too, since the cards that
+ *  stand for them are hidden while it runs. */
+export function searchFilter(query: string, filter: Filter): Filter {
+  return filter.direct && !isPlainFolder(query, filter) ? { ...filter, direct: false } : filter;
 }
 
 export function colorName(hex: string): string | null {

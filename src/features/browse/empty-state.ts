@@ -34,6 +34,5 @@ export function emptyState({ query, filter, lens }: EmptyInput): EmptyState {
     return { title: `此文件夹中没有${kind === "video" ? "视频" : "图片"}`, action: "clear-filters" };
   }
   if (filtering) return { title: "没有符合筛选条件的素材", action: "clear-filters" };
-  if (filter.direct && filter.folder === "") return { title: "没有未归档的素材", action: null };
   return { title: "此文件夹中没有图片或视频", action: null };
 }

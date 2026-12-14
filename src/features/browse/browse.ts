@@ -83,6 +83,13 @@ export function shownPaths(browse: BrowseState): string[] | null {
   return browse.copies?.flatMap((group) => group.paths) ?? null;
 }
 
+/** The folder whose page the wall shows, "" for the vault root: its subfolders
+ *  as cards over its own files. Null for every other wall, a search included. */
+export function folderPage(browse: Pick<BrowseState, "query" | "filter" | "lens">): string | null {
+  const { query, filter, lens } = browse;
+  return !lens && filter.direct && isPlainFolder(query, filter) ? filter.folder : null;
+}
+
 /** What an action applies to: the picked files, else the focused one. */
 export function chosen(browse: BrowseState): string[] {
   if (browse.picked.length > 0) return browse.picked;
@@ -256,9 +263,9 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
     }
 
     case "LOCATE": {
-      // The view stays only when it is a plain folder holding the file; any
-      // search or filter hiding it is cleared. Decided from the inputs, not the
-      // results, which may still be in flight.
+      // The view stays only when it is a plain wall holding the file; else the
+      // wall turns to the page of the folder the file sits in. Decided from the
+      // inputs, not the results, which may still be in flight.
       const keep = isPlainFolder(browse.query, browse.filter) &&
         (browse.filter.direct
           ? parentOf(event.relPath) === browse.filter.folder
@@ -270,7 +277,7 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
         selected: event.relPath,
         picked: [],
         reveal: { relPath: event.relPath, nonce: (browse.reveal?.nonce ?? 0) + 1, align: "center" },
-        ...(keep ? {} : { query: "", filter: { ...emptyFilter, folder: parentOf(event.relPath) } }),
+        ...(keep ? {} : { query: "", filter: { ...emptyFilter, folder: parentOf(event.relPath), direct: true } }),
       };
     }
 

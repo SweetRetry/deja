@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CopyIcon, DotsThreeIcon, FolderSimplePlusIcon, ImagesIcon, TrayIcon } from "@phosphor-icons/react";
+import { useMemo, useRef, useState } from "react";
+import { CopyIcon, DotsThreeIcon, FolderSimplePlusIcon, ImagesIcon } from "@phosphor-icons/react";
 import { useSession } from "@/app/store";
-import { createFolder, filterWall, findDuplicates, moveEntries } from "@/features/browse/commands";
-import { carriesEntries, droppedEntries } from "@/features/browse/drag";
-import { UNFILED } from "@/features/browse/filter";
+import { createFolder, filterWall, findDuplicates } from "@/features/browse/commands";
+import { useFolderDrop } from "@/features/browse/use-folder-drop";
 import { setPreferences, usePreferences } from "@/features/settings/preferences";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -107,72 +106,60 @@ function FolderActions({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-/** How long a dragged file rests on a shut folder before it opens. */
-const DRAG_OPEN_DELAY = 600;
-
-/** A row that takes files dragged from the wall and moves them into `rel`. `dragover` repeats
- *  while the pointer is held, so hover is "a dragover in the last 150 ms"
- *  instead of counting enter and leave pairs, which child elements unbalance. */
+/** A tree row: opens the folder's page, and takes files dragged from the wall.
+ *  A drag resting on a shut row opens it. */
 function FolderButton({
   rel,
   name,
-  icon,
   active,
   inset,
   count,
-  quiet = false,
   onOpen,
-  onHover,
+  onRest,
 }: {
   rel: string;
   name: string;
-  icon?: React.ReactNode;
   active: boolean;
-  inset?: number;
+  inset: number;
   count: number;
-  quiet?: boolean;
   onOpen: () => void;
-  onHover?: () => void;
+  onRest: () => void;
 }) {
-  const [over, setOver] = useState(false);
-  const idle = useRef<number | undefined>(undefined);
-  const opening = useRef<number | undefined>(undefined);
-  const end = () => {
-    window.clearTimeout(idle.current);
-    window.clearTimeout(opening.current);
-    opening.current = undefined;
-    setOver(false);
-  };
-  useEffect(() => end, []);
+  const { over, dropProps } = useFolderDrop(rel, onRest);
   return (
     <SidebarMenuButton
       isActive={active}
       onClick={onOpen}
-      onDragOver={(event) => {
-        if (!carriesEntries(event.dataTransfer)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        setOver(true);
-        window.clearTimeout(idle.current);
-        idle.current = window.setTimeout(end, 150);
-        if (onHover) opening.current ??= window.setTimeout(onHover, DRAG_OPEN_DELAY);
-      }}
-      onDrop={(event) => {
-        if (!carriesEntries(event.dataTransfer)) return;
-        event.preventDefault();
-        end();
-        void moveEntries(droppedEntries(event.dataTransfer), rel);
-      }}
-      data-drop-target={over ? "true" : undefined}
+      {...dropProps}
       className={over ? "bg-sidebar-accent ring-1 ring-sidebar-ring" : undefined}
       style={{ paddingLeft: inset }}
       // The tooltip only shows while the sidebar is collapsed; a cut-off name still reads in full.
       title={name}
     >
-      {icon}
       <span className="truncate">{name}</span>
-      <Count value={count} quiet={quiet && !active} />
+      <Count value={count} quiet={!active} />
     </SidebarMenuButton>
+  );
+}
+
+/** The group's title is the vault root's page: every top folder as a card,
+ *  over the files at the root. Files dropped on it move to the root. */
+function RootButton({ active }: { active: boolean }) {
+  const { over, dropProps } = useFolderDrop("");
+  return (
+    <button
+      type="button"
+      aria-current={active ? "page" : undefined}
+      onClick={() => filterWall({ folder: "", direct: true })}
+      {...dropProps}
+      className={cn(
+        "-ml-2 flex h-8 flex-1 items-center rounded-md px-2 text-left ring-sidebar-ring outline-hidden transition-colors hover:text-sidebar-accent-foreground focus-visible:ring-2",
+        active && "text-sidebar-accent-foreground",
+        over && "bg-sidebar-accent ring-1",
+      )}
+    >
+      文件夹
+    </button>
   );
 }
 
@@ -182,10 +169,9 @@ export function FolderNav() {
   const lens = useSession((s) => s.browse.lens?.kind ?? null);
   // Every file in a group, as the duplicates view shows them; nothing until compared.
   const copies = useSession((s) => s.browse.copies?.reduce((sum, group) => sum + group.paths.length, 0) ?? null);
-  const unfiled = useSession((s) => s.vault.library?.unfiled ?? 0);
-  // A folder row is only active while the wall shows that folder, subfolders included.
-  const active = useSession((s) => (s.browse.lens || s.browse.filter.direct ? null : s.browse.filter.folder));
-  const unfiledActive = useSession((s) => !s.browse.lens && s.browse.filter.direct && s.browse.filter.folder === "");
+  const everything = useSession((s) => !s.browse.lens && !s.browse.filter.direct && s.browse.filter.folder === "");
+  // The folder whose page the wall shows; a search on the page stays in it.
+  const active = useSession((s) => (s.browse.lens || !s.browse.filter.direct ? null : s.browse.filter.folder));
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [shown, setShown] = useState(active);
   if (shown !== active) {
@@ -221,7 +207,7 @@ export function FolderNav() {
       <SidebarGroup>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton isActive={active === ""} onClick={() => filterWall({ folder: "", direct: false })}>
+            <SidebarMenuButton isActive={everything} onClick={() => filterWall({ folder: "", direct: false })}>
               <ImagesIcon aria-hidden />
               <span className="truncate">全部素材</span>
               <Count value={counts?.[""] ?? 0} />
@@ -234,26 +220,12 @@ export function FolderNav() {
               {copies ? <Count value={copies} /> : null}
             </SidebarMenuButton>
           </SidebarMenuItem>
-          {/* Files dropped at the root are in no folder, so only 全部素材 would
-              list them. Nothing to show when every file is filed. */}
-          {unfiled > 0 || unfiledActive ? (
-            <SidebarMenuItem>
-              <FolderButton
-                rel=""
-                name={UNFILED}
-                icon={<TrayIcon aria-hidden />}
-                active={unfiledActive}
-                count={unfiled}
-                onOpen={() => filterWall({ folder: "", direct: true })}
-              />
-            </SidebarMenuItem>
-          ) : null}
         </SidebarMenu>
       </SidebarGroup>
 
       <SidebarGroup>
         <SidebarGroupLabel className="pr-0">
-          文件夹
+          <RootButton active={active === ""} />
           <FolderActions onCreate={() => startCreating("")} />
         </SidebarGroupLabel>
         <SidebarGroupContent>
@@ -269,9 +241,8 @@ export function FolderNav() {
                       active={active === row.rel}
                       inset={8 + gutter + row.depth * INDENT}
                       count={counts?.[row.rel] ?? 0}
-                      quiet
-                      onOpen={() => filterWall({ folder: row.rel, direct: false })}
-                      onHover={() => setToggled((state) => (row.hasChildren && !row.expanded ? { ...state, [row.rel]: true } : state))}
+                      onOpen={() => filterWall({ folder: row.rel, direct: true })}
+                      onRest={() => setToggled((state) => (row.hasChildren && !row.expanded ? { ...state, [row.rel]: true } : state))}
                     />
                   </ContextMenuTrigger>
                   {/* Focus stays with the name field the item opens, not back on the row. */}

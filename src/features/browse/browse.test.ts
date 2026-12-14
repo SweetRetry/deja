@@ -87,15 +87,15 @@ test("a selection the results dropped moves to the first result, and stays with 
   assert.equal(none.browse.selected, "p/c.jpg", "the inspector never goes blank");
 });
 
-test("locate keeps a plain folder that holds the file", () => {
-  const inFolder = reduce(open, { type: "FILTER", filter: { ...emptyFilter, folder: "p" } });
+test("locate keeps a folder page that holds the file", () => {
+  const inFolder = reduce(open, { type: "FILTER", filter: { ...emptyFilter, folder: "p", direct: true } });
   const located = reduce(inFolder, { type: "LOCATE", relPath: "p/c.jpg" });
   assert.equal(located.browse.filter.folder, "p");
   assert.equal(located.browse.selected, "p/c.jpg");
   assert.equal(located.browse.reveal?.align, "center");
 });
 
-test("locate clears a search or filter that hides the file", () => {
+test("locate turns a search or filter that hides the file into the file's folder page", () => {
   const hidden = run(
     [
       { type: "QUERY", query: "nothing" },
@@ -105,7 +105,7 @@ test("locate clears a search or filter that hides the file", () => {
   );
   const located = reduce(hidden, { type: "LOCATE", relPath: "p/c.jpg" });
   assert.equal(located.browse.query, "");
-  assert.deepEqual(located.browse.filter, { ...emptyFilter, folder: "p" });
+  assert.deepEqual(located.browse.filter, { ...emptyFilter, folder: "p", direct: true });
 });
 
 test("similar answers for a source no longer shown are dropped", () => {

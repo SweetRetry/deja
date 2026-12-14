@@ -72,8 +72,9 @@ export type Filter = {
   minRating: number;
   color: string;
   folder: string;
-  /** Only files in `folder` itself, none from its subfolders. With folder ""
-   *  that is the files at the vault's root, shown as 未归档. */
+  /** The wall is `folder`'s own page: its subfolders as cards over the files
+   *  directly in it; "" is the vault root's page. A search or a narrowing filter
+   *  on the page reaches into the subfolders (see `searchFilter`). */
   direct: boolean;
   tag: string;
 };
