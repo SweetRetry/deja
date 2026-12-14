@@ -73,7 +73,7 @@ function useExtensionStatus() {
 function statusLine(status: ExtensionStatus | null): { tone: "muted" | "warning" | "success"; label: string } {
   if (!status) return { tone: "muted", label: "正在检查本地服务…" };
   if (!status.running) return { tone: "warning", label: "本地端口 5178 被占用，请释放端口后重启 Déjà" };
-  if (status.connected) return { tone: "success", label: "已连接 Chrome 插件，现在可以在网页上右键保存图片" };
+  if (status.connected) return { tone: "success", label: "已连接 Chrome 插件，现在可以在网页上右键保存图片和视频" };
   return { tone: "muted", label: "等待 Chrome 插件连接…" };
 }
 
@@ -98,7 +98,7 @@ export function ExtensionGuide() {
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-muted-foreground">
-        在 Pinterest、Dribbble 或任意网页上右键图片，直接收进当前素材库，自动抓取高清原图和来源链接。
+        在 Pinterest、Dribbble 或任意网页上右键图片或视频，直接收进当前素材库，自动抓取高清原图和来源链接。
       </p>
 
       <ol className="flex flex-col gap-4">
@@ -124,7 +124,7 @@ export function ExtensionGuide() {
 
         <Step
           number={3}
-          title="右键收藏图片"
+          title="右键收藏图片或视频"
           description="加载完成后插件会自动连上 Déjà。点 Chrome 工具栏图标可切换默认保存文件夹。"
         />
       </ol>

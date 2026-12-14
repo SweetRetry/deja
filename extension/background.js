@@ -1,5 +1,6 @@
 import { getClipInfo, locateClip, saveClip, undoClip } from "./lib/api.js";
 import { buildCandidateUrls, deriveFilename, parseSrcset, resolveSourceUrl } from "./lib/extract.js";
+import { findTweetVideo } from "./lib/x.js";
 
 const MENU_ID = "deja-save-media";
 const BADGE_ALARM = "deja-clear-badge";
@@ -95,7 +96,23 @@ async function inspectClickedMediaInPage(srcUrl) {
     pageTitle: document.title || "",
     pageUrl: window.location.href,
     dataUrl: null,
+    poster: "",
+    tweetIds: [],
   };
+
+  // Closest first: the post around the video, then its neighbours, then the page.
+  function findTweetIds(el) {
+    if (!/(^|\.)(x|twitter)\.com$/.test(window.location.hostname)) return [];
+    const ids = new Set();
+    for (let node = el.parentElement; node && ids.size < 5; node = node.parentElement) {
+      for (const link of node.querySelectorAll('a[href*="/status/"]')) {
+        const id = link.href.match(/\/status\/(\d+)/)?.[1];
+        if (id) ids.add(id);
+      }
+    }
+    const pageId = window.location.pathname.match(/\/status\/(\d+)/)?.[1];
+    return [...new Set([...[...ids].slice(0, 5), ...(pageId ? [pageId] : [])])];
+  }
 
   function matchMediaElement(targetUrl) {
     const media = [...document.querySelectorAll("img, video")];
@@ -128,7 +145,16 @@ async function inspectClickedMediaInPage(srcUrl) {
     return nested?.href || null;
   }
 
-  async function blobToDataUrl(blob) {
+  // Larger files are left to the app, which downloads them by URL.
+  async function readInline(url, init) {
+    const limit = 32 * 1024 * 1024;
+    const res = await fetch(url, init);
+    if (!res.ok || Number(res.headers.get("content-length")) > limit) {
+      await res.body?.cancel();
+      return null;
+    }
+    const blob = await res.blob();
+    if (blob.size === 0 || blob.size > limit) return null;
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null);
@@ -150,6 +176,10 @@ async function inspectClickedMediaInPage(srcUrl) {
       }
       result.alt = el.alt || el.getAttribute("aria-label") || "";
     }
+    if (el.tagName === "VIDEO") {
+      result.poster = el.poster;
+      result.tweetIds = findTweetIds(el);
+    }
     result.pinUrl = findPinUrl(el);
   }
 
@@ -159,29 +189,17 @@ async function inspectClickedMediaInPage(srcUrl) {
       result.dataUrl = srcUrl;
     } else {
       try {
-        const res = await fetch(srcUrl);
-        if (res.ok) {
-          const blob = await res.blob();
-          if (blob.size > 0 && blob.size <= 32 * 1024 * 1024) {
-            result.dataUrl = await blobToDataUrl(blob);
-          }
-        }
+        result.dataUrl = await readInline(srcUrl);
       } catch {
-        // Fallback handled by backend error reporting.
+        // A streamed video's blob: URL is not a file and cannot be read.
       }
     }
   } else if (srcUrl && /^https?:\/\//i.test(srcUrl)) {
-    // Same-origin images may require the browser's session cookies.
+    // Same-origin media may require the browser's session cookies.
     try {
       const parsed = new URL(srcUrl, window.location.href);
       if (parsed.origin === window.location.origin) {
-        const res = await fetch(parsed.href, { credentials: "include" });
-        if (res.ok) {
-          const blob = await res.blob();
-          if (blob.size > 0 && blob.size <= 32 * 1024 * 1024) {
-            result.dataUrl = await blobToDataUrl(blob);
-          }
-        }
+        result.dataUrl = await readInline(parsed.href, { credentials: "include" });
       }
     } catch {
       // Cross-origin or blocked; backend fetches with Referer instead.
@@ -189,6 +207,57 @@ async function inspectClickedMediaInPage(srcUrl) {
   }
 
   return result;
+}
+
+/**
+ * Executed in the page's own world. A streamed player only exposes a blob: URL,
+ * but React sites such as Pinterest keep the complete MP4 in the component data
+ * around it. The poster's file name identifies this video among its neighbours.
+ */
+function findStreamedVideoFiles(srcUrl) {
+  const video = [...document.querySelectorAll("video")].find((el) => el.currentSrc === srcUrl || el.src === srcUrl);
+  const assetId = video?.poster.split("/").pop().split(".")[0];
+  const fiberKey = video && Object.keys(video).find((key) => key.startsWith("__reactFiber$"));
+  if (!fiberKey || !assetId || assetId.length < 16) return [];
+
+  function collect(root) {
+    const files = new Map();
+    const seen = new Set();
+    const queue = [root];
+    for (let i = 0; i < queue.length && i < 20000; i += 1) {
+      const value = queue[i];
+      if (!value || typeof value !== "object" || value instanceof Node || seen.has(value)) continue;
+      seen.add(value);
+      const { url } = value;
+      if (typeof url === "string" && /^https?:[^?#]+\.mp4(?:[?#]|$)/i.test(url) && url.includes(assetId)) {
+        files.set(url, Number(value.width) || 0);
+      }
+      for (const [key, child] of Object.entries(value)) {
+        if (!key.startsWith("_")) queue.push(child);
+      }
+    }
+    return [...files].sort((a, b) => b[1] - a[1]).map(([url]) => url);
+  }
+
+  for (let fiber = video[fiberKey], depth = 0; fiber && depth < 60; fiber = fiber.return, depth += 1) {
+    const files = collect(fiber.memoizedProps);
+    if (files.length > 0) return files;
+  }
+  return [];
+}
+
+async function streamedVideoFiles(target, srcUrl) {
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target,
+      world: "MAIN",
+      func: findStreamedVideoFiles,
+      args: [srcUrl],
+    });
+    return injection?.result ?? [];
+  } catch {
+    return [];
+  }
 }
 
 async function showPageToast(tabId, payload) {
@@ -215,7 +284,7 @@ async function resolveTargetFolder(info) {
   return "";
 }
 
-async function handleContextSave(clickInfo, tab) {
+async function saveMedia(clickInfo, tab) {
   const tabId = tab?.id;
   const srcUrl = clickInfo.srcUrl;
   if (!srcUrl) return;
@@ -253,12 +322,15 @@ async function handleContextSave(clickInfo, tab) {
     pageTitle: tab?.title || "",
     pageUrl: clickInfo.pageUrl || tab?.url || "",
     dataUrl: srcUrl.startsWith("data:") ? srcUrl : null,
+    poster: "",
+    tweetIds: [],
   };
 
+  const target = { tabId, frameIds: [clickInfo.frameId ?? 0] };
   if (typeof tabId === "number" && tabId >= 0) {
     try {
       const results = await chrome.scripting.executeScript({
-        target: { tabId, frameId: clickInfo.frameId ?? 0 },
+        target,
         func: inspectClickedMediaInPage,
         args: [srcUrl],
       });
@@ -276,7 +348,21 @@ async function handleContextSave(clickInfo, tab) {
     srcsetUrls,
     currentSrc: pageMeta.currentSrc,
   });
-  const source = resolveSourceUrl({
+  let tweetVideo = null;
+  if (srcUrl.startsWith("blob:") && !pageMeta.dataUrl) {
+    tweetVideo = await findTweetVideo(pageMeta.tweetIds, pageMeta.poster);
+    urls.push(...(tweetVideo?.urls ?? (await streamedVideoFiles(target, srcUrl))));
+  }
+  if (!pageMeta.dataUrl && urls.length === 0) {
+    const shown = await showPageToast(tabId, {
+      state: "error",
+      title: "保存失败",
+      detail: "网页没有提供可下载的完整文件。",
+    });
+    if (!shown) await flashBadge("!", "#dc2626");
+    return;
+  }
+  const source = tweetVideo?.source ?? resolveSourceUrl({
     pinUrl: pageMeta.pinUrl,
     linkUrl: clickInfo.linkUrl,
     pageUrl: pageMeta.pageUrl || clickInfo.pageUrl,
@@ -284,7 +370,7 @@ async function handleContextSave(clickInfo, tab) {
   });
   const name = deriveFilename({
     source,
-    alt: pageMeta.alt,
+    alt: tweetVideo?.title ?? pageMeta.alt,
     pageTitle: pageMeta.pageTitle,
   });
   const folder = await resolveTargetFolder(info);
@@ -306,7 +392,7 @@ async function handleContextSave(clickInfo, tab) {
     if (res.status === "duplicate") {
       const shown = await showPageToast(tabId, {
         state: "duplicate",
-        title: "素材库里已有这张图",
+        title: "素材库里已有这个文件",
         detail: res.existingPath,
         relPath: res.existingPath,
         pendingRequest: { ...requestPayload, force: true },
@@ -342,7 +428,7 @@ async function handleContextSave(clickInfo, tab) {
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== MENU_ID) return;
-  await handleContextSave(info, tab);
+  await saveMedia(info, tab);
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -376,6 +462,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             recentClips,
           });
         }
+        return;
+      }
+
+      if (message?.type === "SAVE_VIDEO") {
+        sendResponse({ ok: true });
+        const tab = await chrome.tabs.get(message.tabId);
+        await saveMedia({ srcUrl: message.srcUrl, pageUrl: tab.url, frameId: 0 }, tab);
         return;
       }
 

@@ -7,6 +7,8 @@ const offlineHint = document.getElementById("offline-hint");
 const vaultName = document.getElementById("vault-name");
 const vaultCount = document.getElementById("vault-count");
 const folderSelect = document.getElementById("folder-select");
+const videoBlock = document.getElementById("video-block");
+const videoList = document.getElementById("video-list");
 const recentList = document.getElementById("recent-list");
 const recentEmpty = document.getElementById("recent-empty");
 const retryBtn = document.getElementById("retry-btn");
@@ -56,6 +58,68 @@ function renderFolders(folders, selected) {
   }
 }
 
+/** Executed in the page. Videos on screen come first. */
+function listPageVideos() {
+  const videos = new Map();
+  for (const el of document.querySelectorAll("video")) {
+    const srcUrl = el.currentSrc || el.src;
+    const box = el.getBoundingClientRect();
+    if (!srcUrl || box.width < 120 || videos.has(srcUrl)) continue;
+    const onScreen = box.bottom > 0 && box.top < window.innerHeight;
+    videos.set(srcUrl, { srcUrl, poster: el.poster, seconds: Number.isFinite(el.duration) ? el.duration : 0, onScreen });
+  }
+  return [...videos.values()].sort((a, b) => b.onScreen - a.onScreen).slice(0, 5);
+}
+
+function formatLength(seconds) {
+  if (!seconds) return "视频";
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+async function loadVideos() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let videos = [];
+  try {
+    const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: listPageVideos });
+    videos = injection?.result ?? [];
+  } catch {
+    // Chrome's own pages cannot be read.
+  }
+
+  videoList.textContent = "";
+  videoBlock.hidden = videos.length === 0;
+  for (const video of videos) {
+    const li = document.createElement("li");
+    li.className = "video-item";
+
+    const thumb = document.createElement(video.poster ? "img" : "span");
+    thumb.className = "video-thumb";
+    if (video.poster) {
+      thumb.src = video.poster;
+      thumb.alt = "";
+    }
+
+    const length = document.createElement("span");
+    length.className = "video-length";
+    length.textContent = formatLength(video.seconds);
+
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "btn-secondary";
+    save.textContent = "保存";
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      await chrome.runtime.sendMessage({ type: "SAVE_VIDEO", tabId: tab.id, srcUrl: video.srcUrl });
+      // The page's own toast reports the result.
+      window.close();
+    });
+
+    li.append(thumb, length, save);
+    videoList.appendChild(li);
+  }
+}
+
 async function loadState() {
   setStatus("", "检查连接");
   const state = await chrome.runtime.sendMessage({ type: "GET_STATE" });
@@ -84,6 +148,7 @@ async function loadState() {
   vaultCount.textContent = `${state.info.files} 项`;
   renderFolders(state.info.folders, state.targetFolder || "");
   renderRecent(state.recentClips);
+  await loadVideos();
 }
 
 folderSelect.addEventListener("change", async () => {

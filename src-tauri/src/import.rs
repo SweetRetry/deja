@@ -69,7 +69,8 @@ fn decode_data_url(url: &str) -> Result<Vec<u8>, String> {
 pub fn download(url: &str, referer: Option<&str>) -> Result<Vec<u8>, String> {
   let mut cmd = Command::new("curl");
   cmd
-    .args(["-fsSL", "--max-time", "30", "--max-filesize", "1073741824"])
+    .args(["-fsSL", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "30"])
+    .args(["--max-filesize", "1073741824"])
     .args(["-A", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"]);
   if let Some(referer) = referer.filter(|r| r.starts_with("http://") || r.starts_with("https://")) {
     cmd.args(["-e", referer]);

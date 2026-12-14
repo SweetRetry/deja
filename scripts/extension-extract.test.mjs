@@ -8,6 +8,7 @@ import {
   resolveSourceUrl,
   upgradeImageUrl,
 } from "../extension/lib/extract.js";
+import { matchTweetVideo } from "../extension/lib/x.js";
 
 test("Pinterest 缩略图地址升级到 originals 并保留高清回退链", () => {
   const candidates = upgradeImageUrl("https://i.pinimg.com/236x/ab/cd/ef/abcdef1234.jpg");
@@ -82,4 +83,29 @@ test("deriveFilename 从 Pinterest Pin 与标题生成简短安全文件名", ()
     }),
     "pin-987654",
   );
+});
+
+test("matchTweetVideo 只认封面相同的视频，并把最高码率排在前面", () => {
+  const video = (name) => ({
+    media_url_https: `https://pbs.twimg.com/amplify_video_thumb/${name}.jpg`,
+    video_info: {
+      variants: [
+        { content_type: "application/x-mpegURL", url: `https://video.twimg.com/${name}.m3u8` },
+        { content_type: "video/mp4", bitrate: 256000, url: `https://video.twimg.com/${name}-low.mp4` },
+        { content_type: "video/mp4", bitrate: 2176000, url: `https://video.twimg.com/${name}-high.mp4` },
+      ],
+    },
+  });
+  const tweet = {
+    id_str: "1",
+    text: "two clips https://t.co/abc",
+    user: { screen_name: "studio" },
+    mediaDetails: [video("first"), video("second")],
+  };
+  assert.deepEqual(matchTweetVideo(tweet, "https://pbs.twimg.com/amplify_video_thumb/second?format=jpg&name=medium"), {
+    urls: ["https://video.twimg.com/second-high.mp4", "https://video.twimg.com/second-low.mp4"],
+    source: "https://x.com/studio/status/1",
+    title: "two clips",
+  });
+  assert.equal(matchTweetVideo(tweet, "https://pbs.twimg.com/amplify_video_thumb/other.jpg"), null);
 });
