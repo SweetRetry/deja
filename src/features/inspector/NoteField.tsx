@@ -9,6 +9,15 @@ const SAVED_MS = 1600;
 
 type Phase = "clean" | "typing" | "written";
 
+/** The site a file came from; the full address stays in the tooltip. */
+function hostOf(source: string): string {
+  try {
+    return new URL(source).hostname || source;
+  } catch {
+    return source;
+  }
+}
+
 /** One instance per file: the parent keys it by relPath, so the draft starts
  *  from the stored note and a pending draft is flushed when the file changes. */
 export function NoteField({ relPath }: { relPath: string }) {
@@ -42,17 +51,6 @@ export function NoteField({ relPath }: { relPath: string }) {
 
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex h-4 items-center justify-between">
-        <h3 className="text-xs font-medium text-muted-foreground">备注</h3>
-        <span role="status" className="flex items-center text-primary">
-          {saved ? (
-            <>
-              <DrawnCheck className="size-3.5" />
-              <span className="sr-only">已保存</span>
-            </>
-          ) : null}
-        </span>
-      </div>
       <Textarea
         value={draft}
         onChange={(event) => {
@@ -65,14 +63,25 @@ export function NoteField({ relPath }: { relPath: string }) {
         onBlur={flush}
         placeholder="添加备注"
         aria-label="备注"
-        rows={3}
-        className="resize-none"
+        className="-mx-2 min-h-9 w-auto resize-none border-transparent bg-transparent px-2 py-1.5 text-muted-foreground hover:bg-surface-1 focus-visible:border-input focus-visible:bg-muted focus-visible:text-foreground md:text-sm"
       />
-      {source ? (
-        <p className="truncate text-xs text-subtle-foreground" title={source}>
-          来源 {source}
-        </p>
-      ) : null}
+      <div className="flex h-4 items-center justify-between gap-2">
+        {source ? (
+          <p className="truncate text-xs text-subtle-foreground" title={source}>
+            来源 {hostOf(source)}
+          </p>
+        ) : (
+          <span />
+        )}
+        <span role="status" className="flex items-center text-primary">
+          {saved ? (
+            <>
+              <DrawnCheck className="size-3.5" />
+              <span className="sr-only">已保存</span>
+            </>
+          ) : null}
+        </span>
+      </div>
     </section>
   );
 }

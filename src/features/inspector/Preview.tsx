@@ -4,7 +4,8 @@ import { fileUrl, thumbUrl } from "@/lib/bridge";
 import type { Entry } from "@/lib/types";
 
 /** A fixed-height stage: stepping through files keeps everything below it in
- *  place, and a tall picture sits centered instead of in a letterboxed tray.
+ *  place. A wide picture rests on the stage's floor, so the space it leaves
+ *  sits under the header instead of between the picture and its details.
  *  The picture carries no layoutId: the wall tile owns the one the viewer grows. */
 export function Preview({ entry }: { entry: Entry }) {
   const root = useRoot();
@@ -12,13 +13,13 @@ export function Preview({ entry }: { entry: Entry }) {
   const size = { width: entry.width ?? undefined, height: entry.height ?? undefined };
 
   return (
-    <div className="flex h-64 items-center justify-center" data-testid="viewer">
+    <div className="flex h-60 items-end justify-center" data-testid="viewer">
       {entry.kind === "video" ? (
         <video
           src={fileUrl(root, entry)}
           controls
           {...size}
-          className="block h-auto max-h-64 w-auto max-w-full rounded-md bg-surface-1"
+          className="block h-auto max-h-60 w-auto max-w-full rounded-md bg-surface-1"
         />
       ) : (
         <button
@@ -31,7 +32,7 @@ export function Preview({ entry }: { entry: Entry }) {
             src={entry.indexed ? thumbUrl(entry) : fileUrl(root, entry)}
             alt={entry.name}
             {...size}
-            className="block h-auto max-h-64 w-auto max-w-full rounded-md bg-surface-1 object-contain"
+            className="block h-auto max-h-60 w-auto max-w-full rounded-md bg-surface-1 object-contain"
           />
         </button>
       )}

@@ -30,7 +30,7 @@ export function App() {
       open={sidebar && !welcome}
       onOpenChange={setSidebar}
       style={SIDEBAR_WIDTH}
-      className="h-screen w-screen overflow-hidden bg-background text-foreground"
+      className="h-screen w-screen overflow-hidden bg-background text-foreground select-none [&_input]:select-text [&_textarea]:select-text"
     >
       <AppSidebar />
       <SidebarInset className="flex min-w-0 flex-row bg-background">

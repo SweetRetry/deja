@@ -16,8 +16,9 @@ type Props = {
 
 const MAX_SUGGESTIONS = 6;
 
-/** A field of removable chips with a text input at the end. Enter or blur adds
- *  the draft, Backspace on an empty draft removes the last chip. */
+/** Removable chips with a text input at the end, on the panel itself rather
+ *  than in a box. A chip shows its remove mark only under the pointer or focus.
+ *  Enter or blur adds the draft, Backspace on an empty draft removes the last chip. */
 export function ChipInput({ values, onChange, label, placeholder, removeLabel, normalize, suggestions }: Props) {
   const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
@@ -83,17 +84,22 @@ export function ChipInput({ values, onChange, label, placeholder, removeLabel, n
 
   return (
     <div className="relative">
-      <div className="flex min-h-8 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted p-1 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring-soft">
+      <div className="flex min-h-7 w-full flex-wrap items-center gap-1.5">
         {values.map((value) => (
           <button
             key={value}
             type="button"
             onClick={() => onChange(values.filter((other) => other !== value))}
-            className="inline-flex h-6 items-center gap-1 rounded-xs bg-surface-2 pr-1 pl-2 text-xs text-foreground transition-colors hover:bg-surface-3"
+            className="group/chip relative inline-flex h-7 items-center rounded-sm bg-surface-2 px-2 text-sm text-foreground transition-colors outline-none hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={removeLabel(value)}
           >
             {value}
-            <XIcon size={12} aria-hidden className="text-muted-foreground" />
+            <span
+              aria-hidden
+              className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-surface-3 text-muted-foreground opacity-0 ring-2 ring-sidebar transition-opacity group-hover/chip:opacity-100 group-focus-visible/chip:opacity-100"
+            >
+              <XIcon size={10} />
+            </span>
           </button>
         ))}
         <input
@@ -109,14 +115,14 @@ export function ChipInput({ values, onChange, label, placeholder, removeLabel, n
             setFocused(false);
             add(draft);
           }}
-          placeholder={values.length ? "" : placeholder}
+          placeholder={placeholder}
           aria-label={label}
           role={suggestions ? "combobox" : undefined}
           aria-expanded={suggestions ? open : undefined}
           aria-controls={suggestions ? listId : undefined}
           aria-autocomplete={suggestions ? "list" : undefined}
           aria-activedescendant={highlighted === undefined ? undefined : `${listId}-${current}`}
-          className="h-6 min-w-16 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-subtle-foreground"
+          className="h-7 min-w-20 flex-1 rounded-sm bg-transparent px-2 text-sm outline-none placeholder:text-subtle-foreground focus:bg-muted"
         />
       </div>
       {suggestions && open ? (
