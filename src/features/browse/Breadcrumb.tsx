@@ -3,8 +3,6 @@ import { useSession } from "@/app/store";
 import { cn } from "@/lib/utils";
 import { patchFilter } from "./commands";
 
-/** Where the wall is: 全部素材, or the folder pages from the root's down to
- *  the current one. Ancestors navigate up; the last crumb is the current view. */
 export function Breadcrumb() {
   const folder = useSession((s) => s.browse.filter.folder);
   const pages = useSession((s) => s.browse.filter.direct);

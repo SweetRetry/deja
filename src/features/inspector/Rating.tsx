@@ -13,8 +13,6 @@ const POP = {
   unlit: { scale: 1 },
 } satisfies Variants;
 
-/** Keys 1–5 rate and 0 clears, while no text field has focus, so a run of
- *  pictures can be rated without leaving the keyboard. */
 export function useRatingKeys(relPath: string | null) {
   const rate = (rating: number) => {
     if (relPath) void editMeta(relPath, { rating });

@@ -5,16 +5,12 @@ type Props = {
   width: number;
   min: number;
   max: number;
-  /** Width to return to on double-click. */
   initial: number;
-  /** Called on every move; `commit` is true once the drag or key press ends. */
   onWidth: (width: number, commit: boolean) => void;
 };
 
 const KEY_STEP = 16;
 
-/** Sits on a pane's left edge: dragging left widens the pane. Invisible until
- *  pointed at, so the panes stay separated by tone rather than a line. */
 export function PaneResizer({ label, width, min, max, initial, onWidth }: Props) {
   const drag = useRef<{ x: number; width: number } | null>(null);
   const clamp = (value: number) => Math.round(Math.min(max, Math.max(min, value)));

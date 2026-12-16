@@ -2,16 +2,12 @@ import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { openFolder } from "./helpers";
 
-// The product pictures in the README, and the frames the promo is cut from.
-// Skipped in the normal run: `npm run shots` builds demo/素材库 and starts vite
-// with DEJA_SHOTS_VAULT, so /vault/… serves that folder.
 const DIR = process.env.SHOTS_DIR;
 const KEY = process.env.GEMINI_API_KEY;
 test.skip(!DIR, "set SHOTS_DIR (npm run shots)");
 test.skip(!KEY, "set GEMINI_API_KEY: the search shot needs Gemini");
 
 const VAULT = process.env.DEJA_DEMO_ROOT || "demo/素材库";
-/** The one file the shots hold on: it has tags, a rating and a note. */
 const HERO = "插画/场景/巨树村.jpg";
 
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
@@ -24,7 +20,6 @@ async function openVault(page: Page) {
   await expect(status(page)).toContainText("索引已完成", { timeout: 240_000 });
 }
 
-/** Waits for the file to be previewed, so its tile is a picture and not a skeleton. */
 async function selectHero(page: Page) {
   const tile = page.locator(`[data-rel-path="${HERO}"]`);
   await tile.scrollIntoViewIfNeeded();
@@ -65,7 +60,6 @@ test("README pictures", async ({ page, request }) => {
   await page.getByLabel("搜索素材").fill("蓝天下的白裙");
   await expect(page.locator('[data-semantic="true"]')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId("score").first()).toContainText("匹配");
-  // Selected, so the inspector agrees with what the query found.
   await page.getByTestId("thumb").first().click();
   await page.waitForTimeout(1200);
   await shot(page, "04-search");
@@ -79,7 +73,6 @@ test("README pictures", async ({ page, request }) => {
 
   await page.getByRole("button", { name: /人物/ }).first().click();
   await expect(page.getByTestId("thumb").first()).toBeVisible();
-  // The hint is "a dragover in the last 150 ms", so hold it with a heartbeat.
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File([new Uint8Array(8)], "拖进来.png", { type: "image/png" }));
@@ -104,7 +97,6 @@ test("README pictures", async ({ page, request }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${DIR}/08-settings.png` });
 
-  // One light pass over the same wall, from the same settings dialog.
   await page.getByRole("group", { name: "主题" }).getByRole("button", { name: "浅色", exact: true }).click();
   await page.keyboard.press("Escape");
   await selectHero(page);

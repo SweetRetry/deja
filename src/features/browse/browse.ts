@@ -1,8 +1,3 @@
-// What the wall shows: the inputs (query, filter, sort, ranking), the answer
-// that last landed, the selection, and the lens (similar, duplicates) that can
-// replace it.
-// Results only land for the latest request, so typing fast never lets an older
-// answer overwrite a newer one.
 import {
   emptyFilter,
   type DuplicateGroup,
@@ -18,17 +13,12 @@ import { isPlainFolder } from "./filter.ts";
 export type Results = {
   paths: string[];
   scores: Record<string, SearchScore>;
-  /** Files each color swatch would leave, given the other filters. */
   colorCounts: number[];
-  /** True when the model ranked this answer. */
   semantic: boolean;
 };
 
-/** A wall that replaces the search's: files like one (null paths while they
- *  load), or the vault's copies by group, which `copies` holds. */
 export type Lens = { kind: "similar"; source: string; paths: string[] | null } | { kind: "duplicates" };
 
-/** A request for the wall to bring a tile into view; the nonce repeats it. */
 export type Reveal = { relPath: string; nonce: number; align: "center" | "nearest" };
 
 export type BrowseState = {
@@ -37,21 +27,13 @@ export type BrowseState = {
   sort: Sort;
   ranking: Ranking;
   results: Results;
-  /** Id of the latest search; only its answer may land. */
   request: number;
-  /** A search the user asked for is in flight; the wall fades its stale results. */
   pending: boolean;
-  /** The focused file: the inspector shows it, the viewer opens it, keys move it. */
   selected: string | null;
-  /** Files picked with ⌘ for one action. Empty, or two or more that
-   *  include `selected`; `normalize` holds that after every event. */
   picked: string[];
   reveal: Reveal | null;
   lens: Lens | null;
-  /** Copies across the vault, kept fresh in the background so the sidebar can
-   *  count them and the duplicates lens opens at once. Null until compared. */
   copies: DuplicateGroup[] | null;
-  /** The selected file is open full size. */
   viewing: boolean;
 };
 
@@ -75,7 +57,6 @@ export function initialBrowse(sort: Sort = "name", ranking: Ranking = "semantic"
   };
 }
 
-/** The wall's files in order; null while a lens loads. */
 export function shownPaths(browse: BrowseState): string[] | null {
   const { lens } = browse;
   if (!lens) return browse.results.paths;
@@ -83,25 +64,20 @@ export function shownPaths(browse: BrowseState): string[] | null {
   return browse.copies?.flatMap((group) => group.paths) ?? null;
 }
 
-/** The folder whose page the wall shows, "" for the vault root: its subfolders
- *  as cards over its own files. Null for every other wall, a search included. */
 export function folderPage(browse: Pick<BrowseState, "query" | "filter" | "lens">): string | null {
   const { query, filter, lens } = browse;
   return !lens && filter.direct && isPlainFolder(query, filter) ? filter.folder : null;
 }
 
-/** What an action applies to: the picked files, else the focused one. */
 export function chosen(browse: BrowseState): string[] {
   if (browse.picked.length > 0) return browse.picked;
   return browse.selected ? [browse.selected] : [];
 }
 
-/** Every copy but the one to keep, in each group. */
 export function extraCopies(groups: DuplicateGroup[]): string[] {
   return groups.flatMap((group) => group.paths.slice(1));
 }
 
-/** The duplicates wall shows the copies; a focus off it moves to the first file to keep. */
 function focusOnCopies(browse: BrowseState): BrowseState {
   const groups = browse.copies;
   if (browse.lens?.kind !== "duplicates" || !groups) return browse;
@@ -113,8 +89,6 @@ function withPicked(browse: BrowseState, paths: string[], focus: string | null):
   return { ...browse, picked: paths.length > 1 ? paths : [], selected: focus ?? paths[0] ?? browse.selected };
 }
 
-/** Holds the picked set's shape: only files on the wall, two or more of them,
- *  the focus among them. */
 function normalize(browse: BrowseState): BrowseState {
   if (browse.picked.length === 0) return browse;
   const shown = new Set(shownPaths(browse) ?? []);
@@ -130,7 +104,6 @@ function normalize(browse: BrowseState): BrowseState {
 function fresh(browse: BrowseState, view: VaultView): BrowseState {
   return {
     ...initialBrowse(browse.sort, browse.ranking),
-    // In-flight answers belong to the previous folder.
     request: browse.request + 1,
     results: { ...noResults, paths: view.entries.map((entry) => entry.relPath) },
     selected: view.entries[0]?.relPath ?? null,
@@ -155,7 +128,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
       return { ...initialBrowse(browse.sort, browse.ranking), request: browse.request + 1 };
 
     case "RESCANNED":
-      // An import selects what just arrived, so the inspector shows it.
       if (!event.select) return browse;
       return { ...browse, selected: event.select, picked: [], lens: null, viewing: false };
 
@@ -177,8 +149,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
     case "RESULTS": {
       if (event.request !== browse.request) return browse;
       const paths = event.response.entries.map((entry) => entry.relPath);
-      // The inspector never goes blank: a selection the new results dropped
-      // moves to the first result; with no results it stays where it was.
       const selected =
         browse.selected && paths.includes(browse.selected) ? browse.selected : (paths[0] ?? browse.selected);
       return {
@@ -210,7 +180,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
     case "PICK_TOGGLE": {
       const current = chosen(browse);
       if (!current.includes(event.relPath)) return withPicked(browse, [...current, event.relPath], event.relPath);
-      // The last file stays chosen: the inspector never goes blank.
       if (current.length === 1) return browse;
       const left = current.filter((path) => path !== event.relPath);
       return withPicked(browse, left, browse.selected === event.relPath ? (left.at(-1) ?? null) : browse.selected);
@@ -224,8 +193,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
       const gone = (paths: string[]) => paths.filter((path) => !removed.has(path));
       const shown = shownPaths(browse) ?? [];
       const left = gone(shown);
-      // The tile after the deleted ones takes the selection, else the one before;
-      // deleting is usually a sweep, and the pointer should not have to travel.
       const hit = browse.selected !== null && removed.has(browse.selected);
       const at = hit ? gone(shown.slice(0, Math.max(0, shown.indexOf(browse.selected ?? "")))).length : 0;
       const { lens, copies } = browse;
@@ -234,12 +201,9 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
         ...browse,
         selected,
         picked: gone(browse.picked),
-        // Deleting from the viewer steps on to the next file, as on the wall;
-        // it closes only when nothing is left to show.
         viewing: browse.viewing && selected !== null,
         results: { ...browse.results, paths: gone(browse.results.paths) },
         lens: lens?.kind === "similar" && lens.paths ? { ...lens, paths: gone(lens.paths) } : lens,
-        // A group down to one file has no copies left.
         copies:
           copies
             ?.map((group) => ({ ...group, paths: gone(group.paths) }))
@@ -263,9 +227,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
     }
 
     case "LOCATE": {
-      // The view stays only when it is a plain wall holding the file; else the
-      // wall turns to the page of the folder the file sits in. Decided from the
-      // inputs, not the results, which may still be in flight.
       const keep = isPlainFolder(browse.query, browse.filter) &&
         (browse.filter.direct
           ? parentOf(event.relPath) === browse.filter.folder
@@ -299,7 +260,6 @@ function step(browse: BrowseState, event: SessionEvent): BrowseState {
       return focusOnCopies({ ...browse, copies: event.groups });
 
     case "DUPLICATES_FAILED":
-      // Copies already on hand still show; with none the lens has nothing to say.
       return browse.lens?.kind === "duplicates" && !browse.copies ? { ...browse, lens: null } : browse;
 
     case "LENS_CLEARED":

@@ -2,7 +2,6 @@ import type { ModelFailure } from "./types";
 
 export const messageOf = (problem: unknown) => (problem instanceof Error ? problem.message : String(problem));
 
-/** Backend messages are English and internal; the UI says what happened and what to do next. */
 export function humanError(problem: unknown): string {
   const message = messageOf(problem);
   if (message.includes("is not a folder")) return "所选路径不是文件夹，请选择一个文件夹。";
@@ -21,7 +20,6 @@ export function humanError(problem: unknown): string {
   return "操作未完成，请重试。";
 }
 
-/** What each Gemini failure means for the user, and what happens next. */
 export const MODEL_FAILURE_TEXT: Record<ModelFailure, string> = {
   badKey: "Gemini 不接受这个 API key，请换一个。",
   region: "当前网络所在地区无法使用 Gemini API，换个网络后自动继续。",

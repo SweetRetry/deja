@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils"
 
 const COPIED_MS = 1600
 
-/** Says "copied" in its own place for a moment instead of a toast; both labels
- *  share one grid cell, so the button keeps its width through the swap. */
 function CopyButton({ text, children }: { text: string | (() => Promise<string>); children: React.ReactNode }) {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | undefined>(undefined)

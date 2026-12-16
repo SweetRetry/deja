@@ -1,9 +1,4 @@
 #!/bin/sh
-#
-# Walks the boundary of .githooks/commit-msg: what it accepts and what it
-# rejects. Run it after editing the hook.
-#
-#   sh .githooks/commit-msg.test.sh
 
 set -u
 

@@ -1,20 +1,14 @@
-// Which files are the same picture: byte-identical copies, and re-saves of one
-// picture (resized, recompressed, another format) whose dHashes agree.
 use crate::scan::Kind;
 use crate::{color, Entry};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-/// A half-size JPEG re-save of each of 49 real images landed within 4 bits of
-/// its original; the closest two distinct images of the 49 sat 5 apart.
 const NEAR_BITS: u32 = 4;
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
-  /// The copy to keep first, then the rest.
   pub paths: Vec<String>,
-  /// Every copy has the same bytes; otherwise they are re-saves of one picture.
   pub exact: bool,
 }
 
@@ -25,17 +19,12 @@ fn aspect(entry: &Entry) -> Option<f64> {
   }
 }
 
-/// What a still is compared by, parsed once: the vault is compared pair by
-/// pair in the background after every change.
 struct Print {
   hash: u64,
   aspect: f64,
   lead: color::Oklab,
 }
 
-/// Stills only: a clip's hash is its first frame, and many clips open on black.
-/// The lead colour must agree too, which keeps flat pictures of different
-/// colours (all of which hash to zero) apart.
 fn print(entry: &Entry) -> Option<Print> {
   if entry.kind != Kind::Image || entry.dhash.len() != 16 {
     return None;
@@ -62,10 +51,6 @@ fn find(parent: &mut [usize], i: usize) -> usize {
   root
 }
 
-/// Groups of two or more copies, largest first. `digests` holds a content
-/// hash for files whose size another file shares; equal digests are exact
-/// copies. Within a group the keeper leads: most pixels, then the higher
-/// rating, the bigger file, the older one, the shorter path.
 pub fn groups(entries: &[Entry], digests: &BTreeMap<String, u64>) -> Vec<Group> {
   let prints: Vec<Option<Print>> = entries.iter().map(print).collect();
   let mut parent: Vec<usize> = (0..entries.len()).collect();

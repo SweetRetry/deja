@@ -26,8 +26,6 @@ import { cn } from "@/lib/utils";
 import { folderRows, gutter as gutterOf, INDENT, openAncestors, visibleFolders } from "./folder-tree";
 import { TreeToggle } from "./TreeToggle";
 
-/** `quiet` keeps a folder's count out of sight until its row is pointed at or
- *  focused, so a long tree reads as names, not a column of numbers. */
 function Count({ value, quiet = false }: { value: number; quiet?: boolean }) {
   return (
     <span
@@ -42,13 +40,8 @@ function Count({ value, quiet = false }: { value: number; quiet?: boolean }) {
   );
 }
 
-/** Where a new folder's name is typed, in the row it will take: Enter makes
- *  it, Esc or leaving it empty takes the row back. A refused name keeps the
- *  row so it can be fixed. */
 function NewFolderRow({ parent, inset, onDone }: { parent: string; inset: number; onDone: () => void }) {
   const [name, setName] = useState("");
-  // Set while a name is on its way and once the row is done, so the blur that
-  // follows an Enter or an Esc does not send it again.
   const settled = useRef(false);
   const finish = () => {
     settled.current = true;
@@ -106,8 +99,6 @@ function FolderActions({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-/** A tree row: opens the folder's page, and takes files dragged from the wall.
- *  A drag resting on a shut row opens it. */
 function FolderButton({
   rel,
   name,
@@ -133,7 +124,6 @@ function FolderButton({
       {...dropProps}
       className={over ? "bg-sidebar-accent ring-1 ring-sidebar-ring" : undefined}
       style={{ paddingLeft: inset }}
-      // The tooltip only shows while the sidebar is collapsed; a cut-off name still reads in full.
       title={name}
     >
       <span className="truncate">{name}</span>
@@ -142,8 +132,6 @@ function FolderButton({
   );
 }
 
-/** The group's title is the vault root's page: every top folder as a card,
- *  over the files at the root. Files dropped on it move to the root. */
 function RootButton({ active }: { active: boolean }) {
   const { over, dropProps } = useFolderDrop("");
   return (
@@ -167,10 +155,8 @@ export function FolderNav() {
   const folders = useSession((s) => s.vault.library?.folders);
   const counts = useSession((s) => s.vault.library?.counts);
   const lens = useSession((s) => s.browse.lens?.kind ?? null);
-  // Every file in a group, as the duplicates view shows them; nothing until compared.
   const copies = useSession((s) => s.browse.copies?.reduce((sum, group) => sum + group.paths.length, 0) ?? null);
   const everything = useSession((s) => !s.browse.lens && !s.browse.filter.direct && s.browse.filter.folder === "");
-  // The folder whose page the wall shows; a search on the page stays in it.
   const active = useSession((s) => (s.browse.lens || !s.browse.filter.direct ? null : s.browse.filter.folder));
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [shown, setShown] = useState(active);
@@ -179,7 +165,6 @@ export function FolderNav() {
     if (active !== null) setToggled((state) => openAncestors(state, active));
   }
   const showEmpty = usePreferences((p) => p.showEmptyFolders);
-  // The folder a new one goes in, while its name is being typed.
   const [creating, setCreating] = useState<string | null>(null);
   const listed = useMemo(
     () => visibleFolders(folders ?? [], counts ?? {}, showEmpty, active),
@@ -187,7 +172,6 @@ export function FolderNav() {
   );
   const rows = useMemo(() => folderRows(listed, toggled), [listed, toggled]);
   const gutter = gutterOf(rows);
-  /** The header button makes a top-level folder; a row's menu makes one inside it. */
   const startCreating = (parent: string) => {
     if (parent) setToggled((state) => ({ ...openAncestors(state, parent), [parent]: true }));
     setCreating(parent);
@@ -245,12 +229,10 @@ export function FolderNav() {
                       onRest={() => setToggled((state) => (row.hasChildren && !row.expanded ? { ...state, [row.rel]: true } : state))}
                     />
                   </ContextMenuTrigger>
-                  {/* Focus stays with the name field the item opens, not back on the row. */}
                   <ContextMenuContent finalFocus={false}>
                     <ContextMenuItem onClick={() => startCreating(row.rel)}>新建子文件夹</ContextMenuItem>
                   </ContextMenuContent>
                 </ContextMenu>
-                {/* After the row in the DOM, so the row stays the first button for this folder. */}
                 {row.hasChildren ? (
                   <TreeToggle
                     row={row}

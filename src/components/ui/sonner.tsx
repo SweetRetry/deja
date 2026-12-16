@@ -1,8 +1,6 @@
 import { CheckCircleIcon, CircleNotchIcon, InfoIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-/** shadcn's sonner wrapper, fed the app's own theme instead of next-themes.
- *  Depth is tone here as everywhere else: a border, never a shadow. */
 function Toaster(props: ToasterProps) {
   return (
     <Sonner

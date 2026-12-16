@@ -3,7 +3,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { filterWall } from "@/features/browse/commands";
 import type { Entry } from "@/lib/types";
 
-/** Separate swatches, so the strip reads as a palette and never as a progress bar. */
 export function Palette({ entry }: { entry: Entry }) {
   if (!entry.indexed) return <Skeleton className="h-5 w-full" />;
   if (entry.colors.length === 0) return null;

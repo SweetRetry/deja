@@ -3,8 +3,6 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { openFolder, scratchVault } from "./helpers";
 
-// A scratch copy without .deja/scope.json is a folder opened for the first
-// time: nothing is indexed until the user picks which folders to index.
 const vault = scratchVault("scope", (path) => rmSync(join(path, ".deja/scope.json")));
 
 async function openFresh(page: Page) {
@@ -41,4 +39,3 @@ test("首次打开先选索引范围：去掉「人像」后只索引其余 9 �
   await expect(page.getByTestId("thumb")).toHaveCount(12);
   expect(scopeOnDisk()).toEqual({ excluded: [] });
 });
-

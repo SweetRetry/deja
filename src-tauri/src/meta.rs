@@ -14,7 +14,6 @@ fn unquote(value: &str) -> String {
   stripped.unwrap_or(trimmed).to_string()
 }
 
-/// Commas inside quotes belong to the tag, so a tag may contain one.
 fn split_quoted(inner: &str) -> Vec<String> {
   let mut out: Vec<String> = Vec::new();
   let mut current = String::new();

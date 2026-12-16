@@ -1,10 +1,3 @@
-// Fetches the works the welcome screen's prints show, from the author's own
-// archive at aquavo.cn, and shrinks each to the size a print needs.
-//
-//   node scripts/make-prints.mjs
-//
-// A print is at most 210px wide and lifts to 1.08×, so 440px covers 2× screens.
-// Needs macOS for `sips`.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

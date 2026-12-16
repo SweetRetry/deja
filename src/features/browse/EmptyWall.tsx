@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { clearFilters, setQuery } from "./commands";
 import { emptyState } from "./empty-state";
 
-/** Fills the wall's area and clears the 48px header floating over it. */
 export function EmptyWall() {
   const query = useSession((s) => s.browse.query);
   const filter = useSession((s) => s.browse.filter);

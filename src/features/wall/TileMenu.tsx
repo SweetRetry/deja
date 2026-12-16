@@ -22,12 +22,8 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 
-/** The shortcuts the menus show; `useFileHotkeys` binds the same combos. */
 export const FILE_KEYS = { copy: "⌘C", copyPath: "⌥⌘C", trash: "⌘⌫" } as const;
 
-/** Every action on files, for the wall's right-click and the viewer's. Paths
- *  are read when an item is clicked, after the right-click has settled the
- *  selection. In the viewer it acts on the file on screen alone. */
 export function FileMenuItems({ count, viewer = false }: { count: number; viewer?: boolean }) {
   const targets = useMoveTargets();
   const many = count > 1;
@@ -92,9 +88,6 @@ export function FileMenuItems({ count, viewer = false }: { count: number; viewer
   );
 }
 
-/** The right-click menu of a tile. A right-click outside the picked set selects
- *  that tile alone, so every item acts on what is chosen; anywhere else on the
- *  wall has no menu. */
 export function TileMenu({ className, children }: { className?: string; children: React.ReactNode }) {
   const count = useSession((s) => chosen(s.browse).length);
   return (

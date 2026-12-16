@@ -5,24 +5,18 @@ import { cn } from "@/lib/utils";
 type Props = {
   values: string[];
   onChange: (next: string[]) => void;
-  /** The input's accessible name. */
   label: string;
   placeholder?: string;
   removeLabel: (value: string) => string;
-  /** Cleans a draft before it is added, e.g. strips characters a value may not hold. */
   normalize?: (draft: string) => string;
   suggestions?: string[];
 };
 
 const MAX_SUGGESTIONS = 6;
 
-/** Removable chips with a text input at the end, on the panel itself rather
- *  than in a box. A chip shows its remove mark only under the pointer or focus.
- *  Enter or blur adds the draft, Backspace on an empty draft removes the last chip. */
 export function ChipInput({ values, onChange, label, placeholder, removeLabel, normalize, suggestions }: Props) {
   const [draft, setDraft] = useState("");
   const [focused, setFocused] = useState(false);
-  // -1 means no suggestion is highlighted, so Enter adds exactly what was typed.
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
   const listId = useId();
@@ -46,7 +40,6 @@ export function ChipInput({ values, onChange, label, placeholder, removeLabel, n
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    // Enter confirms an IME composition; it must not also add the half-typed text.
     if (event.nativeEvent.isComposing) return;
     switch (event.key) {
       case "Enter":
@@ -64,7 +57,6 @@ export function ChipInput({ values, onChange, label, placeholder, removeLabel, n
         event.preventDefault();
         setDismissed(false);
         const step = event.key === "ArrowDown" ? 1 : -1;
-        // Cycles through the suggestions plus one "none" slot at -1.
         const slots = matches.length + 1;
         setActive((previous) => ((previous + 1 + step + slots) % slots) - 1);
         break;
@@ -138,7 +130,6 @@ export function ChipInput({ values, onChange, label, placeholder, removeLabel, n
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === current}
-              // Keeps focus in the input, so the blur handler does not add the draft first.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => add(value)}
               onMouseMove={() => setActive(index)}

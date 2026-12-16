@@ -1,8 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { cn } from "@/lib/utils"
 
-/** One thumb on a track; the filled part runs from the start to the value.
- *  The label names the thumb's input, which is what assistive tech focuses. */
 function Slider({ className, "aria-label": label, ...props }: SliderPrimitive.Root.Props<number>) {
   return (
     <SliderPrimitive.Root data-slot="slider" className={cn("w-full touch-none select-none", className)} {...props}>

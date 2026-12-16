@@ -2,7 +2,6 @@ import { cn } from "@/lib/utils";
 
 type Tone = "success" | "warning" | "muted";
 
-/** Status is a dot plus a word, never a badge. */
 export function StatusDot({ tone }: { tone: Tone }) {
   return (
     <span

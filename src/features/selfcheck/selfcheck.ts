@@ -1,6 +1,3 @@
-// Runs inside the real Tauri window, on the real IPC path, against a real
-// folder. Writes a verdict file and lets the process exit, so a harness can
-// check the desktop build without driving the UI by hand.
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { api } from "@/lib/bridge";
 import { messageOf } from "@/lib/errors";
@@ -42,7 +39,6 @@ export async function runSelfCheck(): Promise<void> {
   try {
     await runSteps();
   } catch (problem) {
-    // A harness that dies silently is worse than one that says why.
     await api
       .selfcheckReport({
         ok: false,

@@ -1,6 +1,3 @@
-// The Gemini API key lives in the login keychain, not in a settings file. The
-// account is the data dir, so a test backend with its own DEJA_DATA_DIR never
-// reads or replaces the app's key.
 use std::process::Command;
 
 const SERVICE: &str = "com.retry.deja.gemini";

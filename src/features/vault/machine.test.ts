@@ -1,4 +1,3 @@
-// npm run test:unit  (Node 24 strips the types)
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Entry, Scope, VaultView } from "../../lib/types.ts";
@@ -52,8 +51,6 @@ test("opening leads to deriving, not straight to ready", () => {
   assert.equal(shouldIndex(vault), true);
 });
 
-// A cache from an older analysis covers every file yet owes them all a redo;
-// reading it as done left clips without a still forever.
 test("an open whose cache is stale still derives", () => {
   const stale = view(four, 4, 4, chosen, 4);
   const vault = run([{ type: "OPEN", path: "/v" }, { type: "OPENED", view: stale }]);
@@ -261,4 +258,132 @@ test("a search answer adds fresh entries without dropping the files it did not l
   });
   assert.equal(answered.library?.byPath["a.jpg"]?.rating, 2);
   assert.deepEqual(paths(answered), ["a.jpg", "b.jpg", "p/c.jpg", "p/q/d.jpg"]);
+});
+
+test("a late save failure or success never resurrects a file removed by rescan", () => {
+  const edited = reduceVault(ready, { type: "META_EDITED", relPath: "a.jpg", meta: meta(4) });
+  const rescanned = reduceVault(edited, { type: "RESCANNED", view: view(four.slice(1), 3, 3) });
+  assert.deepEqual(rescanned.saving, {});
+  const failed = reduceVault(rescanned, { type: "META_FAILED", relPath: "a.jpg" });
+  const saved = reduceVault(rescanned, { type: "META_SAVED", entry: entry("a.jpg", { rating: 4 }) });
+  assert.equal("a.jpg" in (failed.library?.byPath ?? {}), false);
+  assert.equal("a.jpg" in (saved.library?.byPath ?? {}), false);
+});
+
+test("a failed second edit reverts to the first committed save, not the stale original", () => {
+  const after = run(
+    [
+      { type: "META_EDITED", relPath: "a.jpg", meta: meta(2) },
+      { type: "META_EDITED", relPath: "a.jpg", meta: meta(5) },
+      { type: "META_SAVED", entry: entry("a.jpg", { rating: 2, note: "committed" }) },
+      { type: "META_FAILED", relPath: "a.jpg" },
+    ],
+    ready,
+  );
+  assert.equal(after.library?.byPath["a.jpg"]?.rating, 2);
+  assert.equal(after.library?.byPath["a.jpg"]?.note, "committed");
+  assert.deepEqual(after.saving, {});
+});
+
+test("a failed edit preserves fresher non-meta fields landed during rescan", () => {
+  const after = run(
+    [
+      { type: "META_EDITED", relPath: "a.jpg", meta: meta(4) },
+      {
+        type: "RESCANNED",
+        view: view([entry("a.jpg", { indexed: true, thumbPath: "/t/a.webp" }), ...four.slice(1)], 4, 4),
+      },
+      { type: "META_FAILED", relPath: "a.jpg" },
+    ],
+    ready,
+  );
+  assert.equal(after.library?.byPath["a.jpg"]?.rating, 0);
+  assert.equal(after.library?.byPath["a.jpg"]?.indexed, true);
+  assert.equal(after.library?.byPath["a.jpg"]?.thumbPath, "/t/a.webp");
+});
+
+test("property: randomized interleaving of edits, failures, rescans, and lifecycle keeps vault invariants", () => {
+  let seed = 0x5eed1234;
+  const nextInt = (max: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed % max;
+  };
+
+  const pool = ["a.jpg", "b.jpg", "p/c.jpg", "p/q/d.jpg", "new/e.jpg"];
+
+  function assertInvariants(state: VaultState) {
+    if (state.phase === "paused") {
+      assert.ok(state.pausedFrom === "deriving" || state.pausedFrom === "embedding");
+    } else {
+      assert.equal(state.pausedFrom, null);
+    }
+
+    if (!state.library) {
+      assert.deepEqual(state.saving, {});
+      return;
+    }
+
+    const keys = Object.keys(state.library.byPath);
+    assert.equal(state.library.counts[""], keys.length);
+    for (const [relPath, saving] of Object.entries(state.saving)) {
+      assert.equal(relPath in state.library.byPath, true);
+      assert.ok(saving.count >= 1);
+    }
+    const expectedCounts: Record<string, number> = { "": keys.length };
+    for (const relPath of keys) {
+      const parts = relPath.split("/");
+      for (let i = 1; i < parts.length; i += 1) {
+        const folder = parts.slice(0, i).join("/");
+        expectedCounts[folder] = (expectedCounts[folder] ?? 0) + 1;
+      }
+    }
+    assert.deepEqual(state.library.counts, expectedCounts);
+  }
+
+  for (let trial = 0; trial < 40; trial += 1) {
+    let state: VaultState = initialVault;
+    for (let step = 0; step < 50; step += 1) {
+      const pick = nextInt(11);
+      const subset = pool.filter(() => nextInt(2) === 0).map((p) => entry(p, { rating: nextInt(6) }));
+      const target = pool[nextInt(pool.length)] ?? "a.jpg";
+      let event: SessionEvent;
+      switch (pick) {
+        case 0:
+          event = { type: "OPEN", path: "/v" };
+          break;
+        case 1:
+          event = { type: "OPENED", view: view(subset, nextInt(subset.length + 1), 0, nextInt(3) === 0 ? unscoped.scope : chosen) };
+          break;
+        case 2:
+          event = { type: "OPEN_FAILED", error: "io" };
+          break;
+        case 3:
+          event = { type: "RESCANNED", view: view(subset, subset.length, subset.length) };
+          break;
+        case 4:
+          event = { type: "SCOPED", view: view(subset, 0, 0) };
+          break;
+        case 5:
+          event = { type: "META_EDITED", relPath: target, meta: meta(nextInt(6)) };
+          break;
+        case 6:
+          event = { type: "META_SAVED", entry: entry(target, { rating: nextInt(6) }) };
+          break;
+        case 7:
+          event = { type: "META_FAILED", relPath: target };
+          break;
+        case 8:
+          event = { type: "PAUSE" };
+          break;
+        case 9:
+          event = { type: "RESUME" };
+          break;
+        default:
+          event = { type: "CLOSE" };
+          break;
+      }
+      state = reduceVault(state, event);
+      assertInvariants(state);
+    }
+  }
 });

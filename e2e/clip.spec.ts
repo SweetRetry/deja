@@ -7,7 +7,6 @@ const CLIP = "http://127.0.0.1:5177/clip";
 const EXT_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 const vault = scratchVault("clip");
 
-// Minimal valid 1x1 PNG bytes, distinct from fixture assets.
 const PNG_BYTES = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
@@ -97,7 +96,6 @@ test("完整链路：读取库信息、保存原图与来源、判重、定位�
   expect(sidecar).toContain("tags: [插画, 奇幻]");
   expect(sidecar).toContain("构图参考");
 
-  // Saving the exact same bytes again triggers duplicate detection instead of writing a copy.
   const dupeRes = await request.post(`${CLIP}/save`, {
     headers: { Origin: EXT_ORIGIN, "Content-Type": "application/json" },
     data: {
@@ -114,13 +112,11 @@ test("完整链路：读取库信息、保存原图与来源、判重、定位�
     existingPath: "UI参考/pin-61537473.png",
   });
 
-  // Locate answers for a file the vault lists; the e2e server has no window to show.
   const locate = (relPath: string) =>
     request.post(`${CLIP}/locate`, { headers: { Origin: EXT_ORIGIN, "Content-Type": "application/json" }, data: { relPath } });
   expect(await (await locate(saved.relPath)).json()).toEqual({ ok: true, shown: false });
   expect((await locate("nope.png")).status()).toBe(400);
 
-  // Undo deletes the imported clip and its sidecar, but refuses untouched user files.
   const undoRes = await request.post(`${CLIP}/undo`, {
     headers: { Origin: EXT_ORIGIN, "Content-Type": "application/json" },
     data: { relPath: saved.relPath },
@@ -135,4 +131,3 @@ test("完整链路：读取库信息、保存原图与来源、判重、定位�
   });
   expect(refuseUndo.status()).toBe(400);
 });
-

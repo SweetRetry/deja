@@ -28,10 +28,6 @@ export function dispatch(event: SessionEvent) {
 
 export const session = () => useSession.getState();
 
-/**
- * An effect outside React: runs `run` whenever the selected tuple changes and
- * calls the previous cleanup first, like `useEffect` with those dependencies.
- */
 export function watch<const T extends readonly unknown[]>(
   select: (session: Session) => T,
   run: (value: T, previous: T | null) => void | (() => void),

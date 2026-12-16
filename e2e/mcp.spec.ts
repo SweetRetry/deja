@@ -3,8 +3,6 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { scratchVault } from "./helpers";
 
-// The MCP endpoint as an agent reaches it: JSON-RPC over HTTP, against the real
-// backend with a vault open. The e2e backend routes /mcp to the app's handler.
 const MCP = "http://127.0.0.1:5177/mcp";
 const vault = scratchVault("mcp");
 
@@ -23,7 +21,6 @@ const tool = async (request: APIRequestContext, name: string, args: unknown = {}
 
 async function openVault(request: APIRequestContext) {
   await request.post("http://127.0.0.1:5177/api/open_vault", { data: { path: vault.path, sort: "name" } });
-  // Thumbnails come from indexing; get_asset hands one back.
   for (let i = 0; i < 20; i++) {
     const { data } = await (await request.post("http://127.0.0.1:5177/api/index_slice", { data: { batch: 12 } })).json();
     if (data.remaining === 0) break;
@@ -71,7 +68,6 @@ test("search, look, find similar and tag a file of the open vault", async ({ req
   expect(first.path).toBe("UI参考/登录页/深色登录-dribbble.jpg");
   expect(first.absolutePath).toBe(join(realpathSync(vault.path), first.path));
 
-  // An absolute path works too, and the thumbnail comes back as an image.
   const look = await tool(request, "get_asset", { path: first.absolutePath });
   expect(look.structuredContent.source).toBe("https://dribbble.com/shots/1234567");
   expect(look.content[1]).toMatchObject({ type: "image", mimeType: "image/png" });

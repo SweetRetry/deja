@@ -6,15 +6,10 @@ export type Tone = "success" | "warning" | "muted";
 export type IndexStatus = {
   tone: Tone;
   label: string;
-  /** Share of the whole job done, 0 to 1; null while there is nothing to measure yet. */
   progress: number | null;
-  /** Files in scope, named once the job is done. */
   total: number;
-  /** Why semantic indexing stopped, shown on hover. */
   hint: string | null;
-  /** Only the user can fix it: a click on the label asks for a key. */
   askKey: boolean;
-  /** Whether the pause button has anything to pause or resume. */
   pausable: boolean;
   paused: boolean;
 };
@@ -28,14 +23,12 @@ function geminiState({ model, settings }: Input): { hint: string | null; askKey:
   return { hint: MODEL_FAILURE_TEXT[model.health], askKey: model.health === "badKey" };
 }
 
-/** Previews and vectors as one job; with semantic search off no vector is owed. */
 function share({ progress, settings }: Input): number {
   const { indexed, embedded, total } = progress;
   if (total === 0) return 1;
   return settings?.semantic ? (indexed + embedded) / (2 * total) : indexed / total;
 }
 
-/** What the sidebar footer says about background work; null when no folder is being worked on. */
 export function indexStatus(vault: Input): IndexStatus | null {
   const { phase, model } = vault;
   const gemini = geminiState(vault);
@@ -54,7 +47,6 @@ export function indexStatus(vault: Input): IndexStatus | null {
     case "opening":
       return { ...base, progress: null, tone: "muted", label: "正在打开文件夹" };
     case "scoping":
-      // Nothing runs until the user answers, so Gemini has nothing to say either.
       return { ...base, progress: null, hint: null, askKey: false, tone: "muted", label: "等待选择索引范围" };
     case "paused":
       return { ...base, tone: "warning", label: "索引已暂停" };

@@ -169,7 +169,7 @@ scripts/          素材库、截图、宣传动画的生成脚本
 promo/            宣传动画的时间线页面；mg.html 是带配乐的宣传片
 docs/             用户指南
 design/           globals.css、图标
-DESIGN.md         设计语言：颜色、字阶、间距、组件差异、动效规则
+scripts/check-repo.mjs  代码零注释与设计 Token 机械校验
 ```
 
 ## 边界
@@ -184,7 +184,7 @@ DESIGN.md         设计语言：颜色、字阶、间距、组件差异、动�
 
 ## 设计
 
-界面按 [DESIGN.md](DESIGN.md) 来。深色是默认，颜色走 shadcn 的语义名，深浅只靠明度台阶，阴影全部清零，翡翠绿只留给一个主按钮、焦点和成功状态。
+视觉 Token 定义在 [design/globals.css](design/globals.css)，约束由 [scripts/check-repo.mjs](scripts/check-repo.mjs) 校验。深色是默认，颜色走 shadcn 的语义名，深浅只靠明度台阶，阴影全部清零，翡翠绿只留给一个主按钮、焦点和成功状态。
 
 ## 许可
 

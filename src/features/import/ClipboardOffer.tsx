@@ -7,12 +7,6 @@ import type { ClipboardPreview } from "@/lib/types";
 import { importClipboard } from "./commands";
 import { report } from "./report";
 
-/**
- * Some pages show a picture that cannot be dragged, only copied. Coming back to
- * the window with one on the clipboard offers to import it, in the sidebar's
- * free space so nothing around it moves. Each copy is offered once: closing it
- * or importing it hides that copy until the clipboard changes.
- */
 export function ClipboardOffer() {
   const folder = useDropTarget();
   const [offer, setOffer] = useState<{ change: number; preview: ClipboardPreview | null } | null>(null);
@@ -21,14 +15,12 @@ export function ClipboardOffer() {
 
   useEffect(() => {
     if (!open) return;
-    // The offer appears with its preview or not at all, so it never grows after it shows.
     const look = async () => {
       const { change } = await api.clipboardImage().catch(() => ({ change: null }));
       if (change === null || change === handled.current) return setOffer(null);
       const preview = await api.clipboardPreview().catch(() => null);
       setOffer({ change, preview });
     };
-    // Cmd+V already took the clipboard's picture, so the offer is spent.
     const pasted = () =>
       setOffer((current) => {
         handled.current = current?.change ?? handled.current;

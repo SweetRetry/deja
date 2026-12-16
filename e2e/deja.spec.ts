@@ -11,8 +11,6 @@ async function openVault(page: Page) {
   await expect(page.getByTestId("thumb").first()).toBeVisible();
 }
 
-/** Ranking must be deterministic here, so the keyword list is the one asserted.
- *  While there is a query the filter panel offers the ranking instead of the sort. */
 async function selectImage(page: Page, relPath: string) {
   await page.goto("/");
   await expect(page.getByTestId("thumb").first()).toBeVisible();
@@ -29,7 +27,6 @@ test.afterEach(() => {
     const path = metaFile(relPath);
     if (existsSync(path)) {
       const text = readFileSync(path, "utf8");
-      // Only remove files this suite created; the seeded fixtures stay.
       if (!text.includes("source:")) rmSync(path, { force: true });
     }
   }
@@ -64,4 +61,3 @@ test("评分与备注写进 frontmatter", async ({ page }) => {
   expect(text).toContain("rating: 4");
   expect(text.startsWith("---\n")).toBe(true);
 });
-

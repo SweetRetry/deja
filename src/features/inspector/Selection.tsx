@@ -10,8 +10,6 @@ import { formatBytes } from "./format";
 
 const STACK = 9;
 
-/** The inspector while several files are picked: what they are, and what can
- *  be done to all of them at once. */
 export function Selection() {
   const picked = usePicked();
   const byPath = useSession((s) => s.vault.library?.byPath);

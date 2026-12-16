@@ -10,7 +10,6 @@ async function openScratch(page: Page) {
   await expect(page.getByTestId("thumb")).toHaveCount(12);
 }
 
-/** A fixture image with one byte appended: still a jpeg, but new to the vault. */
 function freshJpeg(): string {
   return Buffer.concat([readFileSync("public/vault/乱码名-A7f3.jpg"), Buffer.from([0])]).toString("base64");
 }
@@ -45,7 +44,6 @@ test("拖入的文件写进当前文件夹，来源链接写进元数据", async
 
 test("只带图片链接的拖放由后端下载，同名时编号", async ({ page, baseURL }) => {
   await openScratch(page);
-  // Served by vite from the fixture vault; the backend downloads it with curl.
   const src = `${baseURL}/vault/${encodeURIComponent("乱码名-A7f3.jpg")}?name=x`;
   await page.evaluate((url) => {
     const data = new DataTransfer();

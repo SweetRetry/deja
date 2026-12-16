@@ -7,8 +7,6 @@ import { openVault } from "./commands";
 
 type Props = Omit<React.ComponentProps<typeof Button>, "onClick">;
 
-/** The desktop build asks the system picker. Returns false at once in the
- *  browser build, which has no file access: the caller shows a PathForm instead. */
 export function pickFolder(): boolean {
   if (!inTauri) return false;
   void open({ directory: true, multiple: false, title: "选择素材文件夹" }).then((picked) => {
@@ -17,7 +15,6 @@ export function pickFolder(): boolean {
   return true;
 }
 
-/** The browser build's picker: a typed path. */
 export function PathForm({ onDone }: { onDone: () => void }) {
   const [path, setPath] = useState("");
   return (

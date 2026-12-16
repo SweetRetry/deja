@@ -1,5 +1,3 @@
-// The whole session as one pure reducer over two slices. Kept free of React,
-// zustand and path aliases so `node --test` can run it as is.
 import { initialBrowse, reduceBrowse, type BrowseState } from "../features/browse/browse.ts";
 import type { SessionEvent } from "../features/vault/events.ts";
 import { initialVault, reduceVault, type VaultState } from "../features/vault/machine.ts";
@@ -12,10 +10,7 @@ export function initialSession(sort?: Sort, ranking?: Ranking): Session {
 }
 
 export function reduce(session: Session, event: SessionEvent): Session {
-  // An answer to a superseded search is stale for every slice, not only browse.
   if (event.type === "RESULTS" && event.request !== session.browse.request) return session;
-  // So is a rescan of a folder that is no longer open: one in flight when the
-  // user switched folders must not paint the old files under the new name.
   if ((event.type === "RESCANNED" || event.type === "SCOPED") && event.view.root !== session.vault.library?.root) {
     return session;
   }

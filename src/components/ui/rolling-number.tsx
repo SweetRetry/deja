@@ -1,9 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-/**
- * Tabular digits where only the digits that changed roll. A digit is keyed by
- * its place from the right, so a digit that stays put never re-mounts.
- */
 export function RollingNumber({ value }: { value: number }) {
   const reduced = useReducedMotion();
   const text = String(value);

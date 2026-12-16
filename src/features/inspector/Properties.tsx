@@ -3,7 +3,6 @@ import type { Entry } from "@/lib/types";
 import { formatBytes, formatDate } from "./format";
 import { Rating } from "./Rating";
 
-/** Values sit on a 24px line so text and the star row share one baseline. */
 function Property({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">

@@ -28,8 +28,6 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   )
 }
 
-/** The popup sits in a padded viewport, so it stays centered and never meets
- *  the window edge without fixed sizes; it scales from its center, as modals do. */
 function DialogContent({
   className,
   children,

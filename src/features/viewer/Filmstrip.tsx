@@ -4,15 +4,11 @@ import { select } from "@/features/browse/commands";
 import { thumbUrl } from "@/lib/bridge";
 import type { Entry } from "@/lib/types";
 
-/** Every other file is a narrow slice; the current one opens to its own shape, as in Photos on iOS. */
 const HEIGHT = 40;
 const SLICE = 20;
 const GAP = 2;
-/** The current file is never narrower than this, so a portrait still stands out. */
 const MIN_CURRENT = 32;
-/** The current file stands a little apart from its neighbours. */
 const AROUND = 6;
-/** Dragging or scrolling this far moves one file. */
 const STEP = SLICE + GAP;
 const SLIDE: Transition = { duration: 0.18, ease: "easeOut" };
 
@@ -21,20 +17,15 @@ function currentWidth(entry: Entry) {
   return Math.min(Math.max(HEIGHT * ratio, MIN_CURRENT), HEIGHT * 2);
 }
 
-/** Left edge of file `i`, measured from the strip's centre, which the current file straddles. */
 function offset(i: number, current: number, width: number) {
   if (i < current) return -width / 2 - AROUND - (current - i) * STEP + GAP;
   if (i === current) return -width / 2;
   return width / 2 + AROUND + (i - current - 1) * STEP;
 }
 
-/** The scrubber under the viewer: the wall in its order, centred on the open
- *  file. Click a slice to jump; drag or scroll across the strip to scrub. Only
- *  the slices in view render, so a library of thousands costs the same. */
 export function Filmstrip({ entries, index }: { entries: Entry[]; index: number }) {
   const strip = useRef<HTMLDivElement>(null);
   const [span, setSpan] = useState(0);
-  // Wheel and drag events can outrun a render, so they step from the latest target, not the prop.
   const target = useRef(index);
   target.current = index;
   const wheel = useRef(0);
@@ -75,7 +66,6 @@ export function Filmstrip({ entries, index }: { entries: Entry[]; index: number 
     const dx = event.clientX - state.x;
     if (!state.moved) {
       if (Math.abs(dx) < 4) return;
-      // Captured only once it is a drag, so a plain press still clicks the slice under it.
       state.moved = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
@@ -99,7 +89,6 @@ export function Filmstrip({ entries, index }: { entries: Entry[]; index: number 
       <motion.button
         key={entry.relPath}
         type="button"
-        // The arrows already step the viewer; the strip stays out of the tab order.
         tabIndex={-1}
         aria-label={entry.name}
         aria-current={i === index ? "true" : undefined}

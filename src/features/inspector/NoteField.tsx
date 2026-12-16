@@ -9,7 +9,6 @@ const SAVED_MS = 1600;
 
 type Phase = "clean" | "typing" | "written";
 
-/** The site a file came from; the full address stays in the tooltip. */
 function hostOf(source: string): string {
   try {
     return new URL(source).hostname || source;
@@ -18,8 +17,6 @@ function hostOf(source: string): string {
   }
 }
 
-/** One instance per file: the parent keys it by relPath, so the draft starts
- *  from the stored note and a pending draft is flushed when the file changes. */
 export function NoteField({ relPath }: { relPath: string }) {
   const stored = useSession((s) => s.vault.library?.byPath[relPath]?.note ?? "");
   const source = useSession((s) => s.vault.library?.byPath[relPath]?.source);
@@ -39,7 +36,6 @@ export function NoteField({ relPath }: { relPath: string }) {
   const flushOnExit = useRef(flush);
   flushOnExit.current = flush;
 
-  // A note typed within the debounce window would be lost on a file switch or unmount.
   useEffect(() => () => flushOnExit.current(), []);
 
   const saved = phase === "written" && !saving;

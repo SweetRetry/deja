@@ -1,6 +1,3 @@
-// Builds the fixture vault from the synthetic pictures in fixtures/images and
-// writes the contract file that both the Rust scanner test and the e2e run
-// read. `pnpm install` runs it through prepare, so a fresh clone can test.
 import {
   copyFileSync,
   mkdirSync,
@@ -33,7 +30,6 @@ const meta = {
   },
 };
 
-// Source file per vault path. 01 和 02 共用同一张照片，让「找相似」有一个真的近似重复。
 const images = [
   ["UI参考/登录页/深色登录-dribbble.jpg", "01"],
   ["UI参考/登录页/渐变按钮-03.jpg", "02"],
@@ -51,7 +47,6 @@ const images = [
 
 const sourcePath = (prefix) => join(SOURCE, `${prefix}.jpg`);
 
-/** Enough JPEG/PNG header reading to fill width and height into the contract. */
 function imageSize(path) {
   const buffer = readFileSync(path);
   if (buffer.readUInt32BE(0) === 0x89504e47) {
@@ -108,8 +103,6 @@ mkdirSync(join(ROOT, "node_modules"), { recursive: true });
 copyFileSync(sourcePath("02"), join(ROOT, "node_modules/ignored.jpg"));
 writeFileSync(join(ROOT, "README.md"), "# 素材库\n\n不是图片，不该进索引。\n");
 
-// The scope is already chosen (everything in), so tests open straight onto
-// the wall; the first-run picker has its own test on a scratch copy.
 mkdirSync(join(ROOT, ".deja"), { recursive: true });
 writeFileSync(join(ROOT, ".deja/scope.json"), JSON.stringify({ excluded: [] }) + "\n");
 

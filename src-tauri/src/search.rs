@@ -5,20 +5,14 @@ use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 
-/// What the filter menu sends (src/lib/types.ts Filter). An empty string or a
-/// zero means the field is not narrowing.
 #[derive(Deserialize, Default, Debug, Clone)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Filter {
   pub kinds: Vec<Kind>,
   pub min_width: Option<u32>,
-  /// A colour family by name ("blue"), or by a swatch hex from before the
-  /// menu knew the names.
   #[serde(deserialize_with = "family_or_none")]
   pub color: Option<Family>,
   pub folder: Option<String>,
-  /// Only files sitting in `folder` itself, none from its subfolders. With
-  /// no folder, the files at the vault's root: the ones never filed.
   pub direct: bool,
   pub min_rating: Option<u8>,
   pub tag: Option<String>,
@@ -58,7 +52,6 @@ fn bigrams(word: &str) -> Vec<String> {
   chars.windows(2).map(|pair| pair.iter().collect::<String>()).collect()
 }
 
-/// The query, its own words, and the two-character pieces each word is made of.
 pub fn tokens(query: &str) -> Vec<String> {
   let mut seen = BTreeSet::new();
   for word in query.to_lowercase().split_whitespace() {
@@ -83,7 +76,6 @@ fn hits(haystack: &str, term: &str) -> f64 {
   overlap as f64 / term_grams.len() as f64
 }
 
-/// Name and tags speak loudest, the path supports, the note whispers.
 pub fn keyword_score(entry: &Entry, terms: &[String]) -> f64 {
   let name = entry.name.to_lowercase();
   let path = entry.rel_path.replace('/', " ").to_lowercase();
@@ -151,14 +143,10 @@ fn all_entries(engine: &Engine) -> Vec<Entry> {
 
 const SEMANTIC_K: usize = 400;
 
-/// Text→image cosine mapped onto 0..100. Measured with gemini-embedding-2 at
-/// 768 on a 52-picture vault and 10 queries: non-matches have median 0.51 and
-/// 99th pct 0.58, matches run 0.60 to 0.70 with median 0.63.
 fn match_percent(cosine: f32) -> u8 {
   (((cosine - 0.51) / 0.16).clamp(0.0, 1.0) * 100.0).round() as u8
 }
 
-/// Reciprocal rank fusion: a result that is near the top of both lists wins.
 fn fuse(keyword: &[String], semantic: &[String], limit: usize) -> Vec<String> {
   const K: f64 = 60.0;
   let mut scores: std::collections::BTreeMap<String, f64> = Default::default();
@@ -180,13 +168,10 @@ pub fn run(args: &Value) -> Result<Value, String> {
   let sort = sort.unwrap_or_else(|| "name".into());
   let want_semantic = semantic.unwrap_or(true);
   let started = std::time::Instant::now();
-  // Before the engine lock: Gemini answers in about a second.
   let query_vector = model::gemini().filter(|_| want_semantic && !query.is_empty()).map(|gemini| gemini.query(&query));
   let model_error = query_vector.as_ref().and_then(|result| result.as_ref().err().copied());
   let guard = ENGINE.lock().expect("engine lock");
   let engine = guard.as_ref().ok_or("no vault open")?;
-  // Colour counts use every filter but colour, so each swatch says how many
-  // files picking it would leave. They come back in Family::ALL order.
   let other_filters = Filter { color: None, ..filter.clone() };
   let base: Vec<Entry> = all_entries(engine).into_iter().filter(|e| passes(e, &other_filters)).collect();
   let color_counts: Vec<usize> = Family::ALL
@@ -215,9 +200,6 @@ pub fn run(args: &Value) -> Result<Value, String> {
     keyword.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
     let keyword_order: Vec<String> = keyword.iter().map(|(rel, _)| rel.clone()).collect();
 
-    // Image vectors, not the filename text: the picture is what the query
-    // describes. Cosines sit in a narrow band (unrelated queries still score
-    // ~0.6), so no cutoff; the ranking carries the signal.
     let mut similarity: std::collections::BTreeMap<String, f32> = Default::default();
     if let Some(Ok(query_vector)) = &query_vector {
       if let Ok(hits) = engine.vectors.nearest(query_vector, SEMANTIC_K) {
@@ -376,7 +358,6 @@ mod tests {
 
   #[test]
   fn the_requests_the_bridge_sends_parse() {
-    // src/lib/bridge.ts api.search, with emptyFilter from src/lib/types.ts.
     let full = json!({
       "query": " 海边 ",
       "filter": { "kinds": ["image"], "minWidth": 0, "minRating": 0, "color": "", "folder": "", "tag": "" },
@@ -395,12 +376,10 @@ mod tests {
     assert_eq!(bare.query, "");
     assert!(bare.sort.is_none() && bare.semantic.is_none());
 
-    // The colour arrives as a family name, or as the swatch hex older menus sent.
     let by_name: Filter = serde_json::from_value(json!({ "color": "blue" })).expect("name");
     let by_hex: Filter = serde_json::from_value(json!({ "color": "#3065be" })).expect("hex");
     assert_eq!((by_name.color, by_hex.color), (Some(Family::Blue), Some(Family::Blue)));
     assert!(serde_json::from_value::<Filter>(json!({ "color": "bleu" })).is_err());
-    // A kind the vault does not have is refused, not quietly matched by nothing.
     let both: Filter = serde_json::from_value(json!({ "kinds": ["image", "video"] })).expect("kinds");
     assert_eq!(both.kinds, vec![Kind::Image, Kind::Video]);
     assert!(serde_json::from_value::<Filter>(json!({ "kinds": ["gif"] })).is_err());

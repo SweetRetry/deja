@@ -27,12 +27,8 @@ type FormProps = {
 };
 
 function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
-  // Fixed at open: a first run leaves "scoping" on save, and the closing fade
-  // should not flip its wording to the later-edit one.
   const [firstRun] = useState(props.firstRun);
-  // Everything starts in on the first run; a later edit starts from what is stored.
   const [draft, setDraft] = useState(() => (firstRun ? selectAll() : normalize(scope.excluded)));
-  // Folders holding an exclusion start open, so the choice being changed is in view.
   const [toggled, setToggled] = useState(() =>
     draft.reduce((open, path) => openAncestors(open, path), {} as Record<string, boolean>),
   );
@@ -51,7 +47,6 @@ function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
   async function save() {
     setSaving(true);
     if (!(await chooseScope(draft))) return setSaving(false);
-    // The first run closes by leaving the "scoping" phase.
     if (!firstRun) editScope(false);
   }
 
@@ -113,7 +108,6 @@ function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
                 </span>
                 <Count value={files.get(row.rel) ?? 0} />
               </label>
-              {/* After the row in the DOM, so Tab reaches the checkbox first. */}
               {row.hasChildren ? (
                 <TreeToggle
                   row={row}
@@ -142,19 +136,11 @@ function ScopeForm({ scope, onCancel, focus, ...props }: FormProps) {
   );
 }
 
-/**
- * Which folders of the vault are indexed. A vault opened for the first time
- * waits here ("scoping") until the user picks; leaving without a pick closes
- * the vault, since nothing would be indexed. Later the sidebar reopens it.
- */
 export function ScopeDialog() {
   const firstRun = useSession((s) => s.vault.phase === "scoping");
   const editing = useScopeEditor((s) => s.open);
   const scope = useSession((s) => s.vault.library?.scope ?? null);
-  // A first run focuses the answer, so Enter accepts everything; a later edit
-  // starts on the tree, since its save button is disabled until something changes.
   const focus = useRef<HTMLElement | null>(null);
-  // Held through the closing fade, which outlives the vault when cancel closes it.
   const [shown, setShown] = useState(scope);
   if (scope && scope !== shown) setShown(scope);
 

@@ -8,7 +8,6 @@ import { startTheme } from "@/features/settings/preferences";
 import { runSelfCheck } from "@/features/selfcheck/selfcheck";
 import "../design/globals.css";
 
-// Before the first paint, so a light theme never flashes dark.
 const stopTheme = startTheme();
 const stopServices = startServices();
 import.meta.hot?.dispose(() => {
@@ -26,5 +25,4 @@ createRoot(document.getElementById("root") as HTMLElement).render(
   </StrictMode>,
 );
 
-// Only when the harness asks for it: prove the desktop build end to end.
 void runSelfCheck().catch(() => undefined);

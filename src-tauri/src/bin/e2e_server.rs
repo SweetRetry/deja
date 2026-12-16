@@ -1,6 +1,3 @@
-// Local HTTP front for the same dispatch the Tauri command uses, so Playwright
-// can drive the real Rust backend instead of a JavaScript stand-in. `/mcp` goes
-// to the MCP server's handler, so its tools run against the same vault.
 use deja_lib::http;
 use serde_json::{json, Value};
 use std::io::Write;
@@ -20,7 +17,6 @@ fn main() {
 }
 
 fn handle(stream: TcpStream) {
-  // Peeked rather than read, so the MCP handler can parse the request itself.
   let mut head = [0u8; 64];
   let seen = stream.peek(&mut head).unwrap_or(0);
   let line = String::from_utf8_lossy(&head[..seen]);

@@ -1,6 +1,3 @@
-// Local HTTP endpoints for the companion Chrome extension. Lives on the same
-// loopback server as MCP so it shares the open vault's engine, caches and undo
-// registry without a second process racing on disk.
 use crate::{color, http, import, mcp};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -59,8 +56,6 @@ fn copy_tree(src: &Path, dst: &Path) -> Result<(), String> {
   Ok(())
 }
 
-/// Writes the bundled Chrome extension into a Finder-accessible folder under
-/// Application Support so users never have to open an `.app` bundle.
 pub fn sync_extension() -> Result<PathBuf, String> {
   let src = source_dir().ok_or("bundled Chrome extension files were not found")?;
   let dst = install_dir();
@@ -68,7 +63,6 @@ pub fn sync_extension() -> Result<PathBuf, String> {
   Ok(dst)
 }
 
-/// Refreshes an already-extracted extension folder when the app updates.
 pub fn sync_if_installed() {
   if install_dir().join("manifest.json").is_file() {
     let _ = sync_extension();

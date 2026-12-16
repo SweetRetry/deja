@@ -1,7 +1,3 @@
-// Re-saves each picture in a folder at other sizes, then prints how far each
-// re-save lands from its original, and how far apart distinct originals sit,
-// on cell-by-cell OKLab gaps of a box-averaged grid taken from a 512px sample.
-// Run: cargo run --example dupe_probe -- <dir>
 use deja_lib::color;
 use std::path::{Path, PathBuf};
 
@@ -38,8 +34,6 @@ fn print(path: &Path, work: &Path) -> Option<Print> {
   Some(Print { grids: SIDES.iter().map(|n| grid(&image, *n)).collect(), image, aspect })
 }
 
-/// Per grid: mean, 95th, 99th percentile and max gap. Last grid is at the
-/// smaller picture's own resolution.
 fn gaps(a: &Print, b: &Print) -> String {
   let side = a.image.width.max(a.image.height).min(b.image.width.max(b.image.height));
   let own = [grid(&a.image, side), grid(&b.image, side)];

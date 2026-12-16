@@ -55,7 +55,6 @@ test("插件保存的是原图和被点的那个视频，不是缩略图或旁�
   cpSync("extension", extension, { recursive: true });
   const api = join(extension, "lib/api.js");
   writeFileSync(api, readFileSync(api, "utf8").replace("5178", "5177"));
-  // A dispatched menu click does not carry the activeTab grant a real one does.
   const manifest = join(extension, "manifest.json");
   writeFileSync(manifest, JSON.stringify({ ...JSON.parse(readFileSync(manifest, "utf8")), host_permissions: ["<all_urls>"] }));
 

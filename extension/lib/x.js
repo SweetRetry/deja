@@ -1,8 +1,3 @@
-/**
- * X streams video in segments, but its public embed endpoint lists the complete
- * MP4 files of a post.
- */
-
 function tweetToken(id) {
   return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
 }
@@ -15,7 +10,6 @@ function posterKey(url) {
   }
 }
 
-/** The video in a post, or in the post it quotes, that shows this poster. */
 export function matchTweetVideo(tweet, poster) {
   const key = posterKey(poster);
   if (!key) return null;
@@ -43,7 +37,6 @@ export async function findTweetVideo(tweetIds, poster) {
       const found = res.ok ? matchTweetVideo(await res.json(), poster) : null;
       if (found) return found;
     } catch {
-      // Deleted and restricted posts have no embed data.
     }
   }
   return null;

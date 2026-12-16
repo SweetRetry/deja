@@ -1,6 +1,3 @@
-// Managing files through `dispatch`, the way the frontend does: finding copies,
-// moving and trashing in batches. Its own test binary, so it owns the global
-// engine without racing the scope test in vault.rs.
 use deja_lib::{dispatch, meta, Meta};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -33,7 +30,6 @@ fn copies_are_found_then_moved_and_trashed_in_batches() {
   std::env::set_var("DEJA_DATA_DIR", &data);
   std::env::set_var("DEJA_TRASH_DIR", &trash);
 
-  // A byte copy in another folder, and a half-size re-save under another name.
   std::fs::copy(vault.join("海报/深色海报.jpg"), vault.join("UI参考/深色海报.jpg")).unwrap();
   let small = vault.join("摄影/风景/海边-小.jpg");
   let resized = std::process::Command::new("sips")
@@ -51,7 +47,6 @@ fn copies_are_found_then_moved_and_trashed_in_batches() {
   assert_eq!(
     found["groups"],
     json!([
-      // The fixture ships these two as the same bytes under two names.
       { "paths": ["摄影/人像/黄昏逆光-01.jpg", "摄影/人像/黄昏逆光-02.jpg"], "exact": true },
       { "paths": ["摄影/风景/海边-dusk.jpg", "摄影/风景/海边-小.jpg"], "exact": false },
       { "paths": ["海报/深色海报.jpg", "UI参考/深色海报.jpg"], "exact": true },
@@ -59,7 +54,6 @@ fn copies_are_found_then_moved_and_trashed_in_batches() {
     "the re-save and each copy follow the file to keep: the larger, then the older"
   );
 
-  // Moving carries the tags and the derived thumbnail, and numbers a taken name.
   let tagged = Meta { tags: vec!["夜".into()], ..Meta::default() };
   dispatch("save_meta", &json!({ "relPath": "海报/深色海报.jpg", "meta": tagged })).expect("tag");
   let moved = dispatch("move_entries", &json!({ "relPaths": ["海报/深色海报.jpg", "UI参考/深色海报.jpg"], "folder": "摄影" }))
@@ -95,7 +89,6 @@ fn copies_are_found_then_moved_and_trashed_in_batches() {
   assert!(outside.unwrap_err().contains("is not in the vault"));
   assert!(small.exists(), "a batch with one bad path touches nothing");
 
-  // A new folder is listed while still empty, so files can move into it.
   let made = dispatch("create_folder", &json!({ "parent": "摄影", "name": " 待整理 " })).expect("create");
   assert_eq!(made["folder"], json!("摄影/待整理"));
   assert!(vault.join("摄影/待整理").is_dir());
@@ -112,8 +105,6 @@ fn copies_are_found_then_moved_and_trashed_in_batches() {
     .expect("move into the new folder");
   assert_eq!(filed["moved"], json!([{ "from": "摄影/风景/海边-小.jpg", "to": "摄影/待整理/海边-小.jpg" }]));
 
-  // A move made in Finder is seen on the next scan: the notes and the derived
-  // work follow the file, found by its size and modified time.
   let before = vault.join("摄影/人像/黄昏逆光-01.jpg");
   let after = vault.join("摄影/待整理/黄昏.jpg");
   let noted = Meta { tags: vec!["逆光".into()], rating: 4, note: "别丢".into(), source: None };

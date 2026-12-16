@@ -1,6 +1,3 @@
-// Why an open folder's wall has nothing to show, and the one verb that brings
-// results back. With no folder open the welcome table stands in instead.
-// Pure so the wording can be asserted without rendering.
 import type { Filter } from "../../lib/types.ts";
 import { colorName, narrowing } from "./filter.ts";
 
@@ -11,8 +8,6 @@ export type EmptyState = { title: string; action: EmptyAction | null };
 export type EmptyInput = {
   query: string;
   filter: Filter;
-  /** The lens the wall shows instead of the search, if any. Its bar already
-   *  leads back, so its empty state offers no verb of its own. */
   lens?: "similar" | "duplicates" | null;
 };
 

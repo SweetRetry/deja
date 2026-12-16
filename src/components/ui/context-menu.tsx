@@ -2,10 +2,6 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { CaretRightIcon } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 
-/** shadcn/ui's context-menu on Base UI, with Retry's surface: `bg-popover`,
- *  a border, no shadow, and 32px rows. Take the names and props from the
- *  shadcn docs; only these classes are this project's. Parts the app does not
- *  use are left out: add one back from shadcn when a screen needs it. */
 function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
 }
@@ -83,7 +79,6 @@ function ContextMenuSeparator({ className, ...props }: ContextMenuPrimitive.Sepa
 
 function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
   return (
-    // The key is a reminder for the eye; the item's name stays the action alone.
     <span
       aria-hidden
       data-slot="context-menu-shortcut"

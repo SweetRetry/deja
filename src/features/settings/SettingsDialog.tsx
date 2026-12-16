@@ -54,8 +54,6 @@ const BELOW: { label: string; value: BelowMatch }[] = [
   { label: "隐藏", value: "hide" },
 ];
 
-/** A label on the left and its control on the right; the hint, when there is
- *  one, runs under both so a long sentence never squeezes the control. */
 function Row({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 py-2">
@@ -114,7 +112,6 @@ function AppearanceSection() {
   );
 }
 
-/** Matches the "匹配 N%" each result shows, so the number means the same in both places. */
 function MatchRows() {
   const minMatch = usePreferences((p) => p.minMatch);
   const below = usePreferences((p) => p.belowMatch);
@@ -128,7 +125,6 @@ function MatchRows() {
             max={100}
             step={5}
             value={minMatch}
-            // The wall follows the drag; only the release is written to disk.
             onValueChange={(value) => setPreferences({ minMatch: value }, false)}
             onValueCommitted={(value) => setPreferences({ minMatch: value })}
           />
@@ -185,7 +181,6 @@ function SemanticSection({ settings }: { settings: AppSettings }) {
 
 type McpStatus = { running: boolean; url: string };
 
-/** Asked once: the server starts with the app and never moves while it runs. */
 function useMcpStatus() {
   const [status, setStatus] = useState<McpStatus | null>(null);
   useEffect(() => {
@@ -210,14 +205,9 @@ function McpSection() {
   );
 }
 
-/** Set-and-forget decisions: how the window looks, and whether pictures go to
- *  Gemini. Every change applies at once. */
 export function SettingsDialog() {
   const [open, setOpen] = useState(false);
-  // Null until the backend answers; the sections that need it wait.
   const settings = useSession((s) => s.vault.settings);
-  // Focus lands on the body, not on the first switch, so opening draws no ring
-  // and the arrow keys scroll a body that overflows a short window.
   const body = useRef<HTMLDivElement | null>(null);
   useHotkey("mod+,", () => setOpen(true), { whileTyping: true });
 

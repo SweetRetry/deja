@@ -38,7 +38,6 @@ export async function getClipInfo() {
 }
 
 export async function saveClip(payload) {
-  // Chrome stops an idle service worker after 30 seconds; a video can take longer.
   const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
   try {
     return await request("/clip/save", {

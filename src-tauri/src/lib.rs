@@ -59,7 +59,6 @@ pub struct Entry {
   pub width: Option<u32>,
   pub height: Option<u32>,
   pub colors: Vec<ColorShare>,
-  /// Compared by duplicates and similar; the frontend never reads it.
   #[serde(skip_serializing)]
   pub dhash: String,
   pub thumb_path: Option<String>,
@@ -69,8 +68,6 @@ pub struct Entry {
   pub meta: Meta,
 }
 
-/// What the indexer derives from the file itself, cached so a second launch
-/// does not pay for it again.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Computed {
@@ -81,14 +78,10 @@ pub struct Computed {
   pub colors: Vec<ColorShare>,
   pub dhash: String,
   pub thumb_path: Option<String>,
-  /// Which ANALYSIS derived this; an older one is derived again.
   #[serde(default)]
   pub analysis: u32,
 }
 
-/// Bumped when what `thumb::build` derives changes. 1: dhash reads the whole
-/// picture, not its top-left corner. 2: clips indexed by a Finder-launched app,
-/// which never found ffmpeg, get their still.
 pub const ANALYSIS: u32 = 2;
 
 impl Computed {
@@ -100,22 +93,14 @@ impl Computed {
 pub struct Engine {
   pub root: PathBuf,
   pub cache_dir: PathBuf,
-  /// Only the files in scope: browsing, search and indexing all start here.
-  /// Sorted by relative path, as the walk returns them.
   pub files: Vec<scan::RawFile>,
-  /// Kept for every walked file, excluded ones too, so bringing a folder back
-  /// into scope costs nothing.
   pub computed: BTreeMap<String, Computed>,
   pub vectors: vectors::Vectors,
   pub scope: scope::Scope,
   pub tree: Vec<scope::FolderCount>,
-  /// Every folder in scope, empty ones too, so the sidebar can list a folder
-  /// before anything is in it.
   pub dirs: Vec<String>,
 }
 
-/// What the background work is doing right now. The UI mirrors this instead of
-/// inferring it from counters.
 pub fn phase_of(remaining: usize, embedded: usize, total: usize) -> &'static str {
   if remaining > 0 {
     "deriving"
@@ -130,10 +115,8 @@ pub fn phase_of(remaining: usize, embedded: usize, total: usize) -> &'static str
 
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
 static DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Absolute paths this process wrote by import; undo deletes only these.
 static IMPORTED: Mutex<std::collections::BTreeSet<PathBuf>> = Mutex::new(std::collections::BTreeSet::new());
 
-/// Runs `work` on the open vault, holding the engine lock for its length.
 fn with_engine<T>(work: impl FnOnce(&mut Engine) -> Result<T, String>) -> Result<T, String> {
   let mut guard = ENGINE.lock().expect("engine lock");
   work(guard.as_mut().ok_or("no vault open")?)
@@ -143,14 +126,11 @@ fn vault_root() -> Result<PathBuf, String> {
   with_engine(|engine| Ok(engine.root.clone()))
 }
 
-/// What every command that changed the disk answers with: the vault as it is now.
 fn rescanned(engine: &mut Engine) -> Result<Value, String> {
   rescan(engine)?;
   Ok(snapshot(engine, "name"))
 }
 
-/// Always absolute: thumbnail paths go to the webview's asset protocol, and
-/// the keychain names the Gemini key by this path.
 pub fn data_dir() -> PathBuf {
   let raw = match std::env::var("DEJA_DATA_DIR") {
     Ok(dir) => PathBuf::from(dir),
@@ -222,8 +202,6 @@ fn folders_of(files: &[scan::RawFile], dirs: &[String]) -> Vec<String> {
   set.into_iter().collect()
 }
 
-/// `embedded` comes from the caller: one batch query for a whole list
-/// (`vectors.embedded`), one lookup for a single file.
 pub(crate) fn entry_from(engine: &Engine, file: &scan::RawFile, embedded: bool) -> Entry {
   let computed = engine.computed.get(&file.rel_path);
   Entry {
@@ -250,12 +228,7 @@ pub fn entry_view(engine: &Engine, rel_path: &str) -> Option<Entry> {
   Some(entry_from(engine, file, engine.vectors.has(rel_path)))
 }
 
-/// Files the embedder is done with: they have a vector, or they were derived
-/// without a thumbnail and so never will. Progress counts these against the
-/// total; counting only vectors left a folder with one broken file "embedding"
-/// on every launch.
 fn settled(engine: &Engine) -> usize {
-  // With semantic search off no vector is owed, so every file is settled.
   if !settings::get().semantic {
     return engine.files.len();
   }
@@ -270,12 +243,10 @@ fn settled(engine: &Engine) -> usize {
     .count()
 }
 
-/// Derived from the file as it is now on disk, by the current analysis.
 fn derived(engine: &Engine, file: &scan::RawFile) -> bool {
   engine.computed.get(&file.rel_path).is_some_and(|c| c.matches(file))
 }
 
-/// The counters both the vault view and each index slice report.
 struct Progress {
   indexed: usize,
   embedded: usize,
@@ -292,8 +263,6 @@ fn progress(engine: &Engine) -> Progress {
   }
 }
 
-/// The vault as the frontend first sees it. `sort` matches what the first
-/// search will answer with, so the wall does not reorder itself once that lands.
 fn snapshot(engine: &Engine, sort: &str) -> Value {
   let embedded = engine.vectors.embedded();
   let mut entries: Vec<Entry> = engine.files.iter().map(|f| entry_from(engine, f, embedded.contains(&f.rel_path))).collect();
@@ -360,8 +329,6 @@ pub fn dispatch(name: &str, args: &Value) -> Result<Value, String> {
   }
 }
 
-/// Written by the app itself from inside the real window, then the process
-/// exits so a harness can read the verdict without touching the UI.
 fn selfcheck_report(args: &Value) -> Result<Value, String> {
   let out = std::env::var("DEJA_SELFCHECK_OUT").map_err(|_| "DEJA_SELFCHECK_OUT is not set")?;
   let report = args.get("report").cloned().unwrap_or_else(|| json!({}));
@@ -375,16 +342,12 @@ fn selfcheck_report(args: &Value) -> Result<Value, String> {
   Ok(json!({ "written": out }))
 }
 
-/// The dirty flag makes the frontend rescan, which picks up the embedding work
-/// semantic search now owes, or drops it.
 fn save_settings(args: &Value) -> Result<Value, String> {
   let (_, next) = settings::save(args)?;
   DIRTY.store(true, std::sync::atomic::Ordering::SeqCst);
   serde_json::to_value(next).map_err(|e| e.to_string())
 }
 
-/// Stores the key and tries it once, so the settings pane can say at once
-/// whether it works. An empty key forgets the stored one.
 fn set_key(args: &Value) -> Result<Value, String> {
   model::set_key(args.get("key").and_then(Value::as_str).unwrap_or_default())?;
   let failure = model::gemini().and_then(|gemini| gemini.verify().err());
@@ -425,8 +388,6 @@ fn open_vault(args: &Value) -> Result<Value, String> {
   Ok(view)
 }
 
-/// FSEvents through `notify`, setting one flag. The frontend polls the flag and
-/// asks for a refresh, so a change in Finder shows up within seconds.
 fn watch_folder(root: &Path) {
   use notify::{RecursiveMode, Watcher};
   let root = root.to_path_buf();
@@ -448,8 +409,6 @@ fn watch_folder(root: &Path) {
   });
 }
 
-/// Carries what is keyed by a file's path to where the file went: its sidecar,
-/// the cached derivations with the thumbnail, and the vector.
 fn carry(engine: &mut Engine, from: &str, to: &str) {
   let sidecar = meta::meta_path(&engine.root, from);
   let target = meta::meta_path(&engine.root, to);
@@ -460,8 +419,6 @@ fn carry(engine: &mut Engine, from: &str, to: &str) {
     let _ = std::fs::rename(&sidecar, &target);
   }
   if let Some(mut computed) = engine.computed.remove(from) {
-    // The thumbnail is named after the path; one left under the old name
-    // would be picked up by the next file to land there.
     let thumb = thumb::path_for(&engine.cache_dir, to);
     if let Some(old) = computed.thumb_path.as_deref() {
       if std::fs::rename(old, &thumb).is_ok() {
@@ -473,10 +430,6 @@ fn carry(engine: &mut Engine, from: &str, to: &str) {
   let _ = engine.vectors.rename(from, to);
 }
 
-/// Files that moved while the app was not the one moving them (Finder, a
-/// shell). A rename keeps a file's size and modified time, so a path that
-/// vanished and a path that appeared with the same pair are one file. A pair
-/// shared by several paths on either side is not told apart and stays two.
 fn moved_outside(computed: &BTreeMap<String, Computed>, walked: &[scan::RawFile]) -> Vec<(String, String)> {
   let present: std::collections::BTreeSet<&str> = walked.iter().map(|f| f.rel_path.as_str()).collect();
   let mut gone: BTreeMap<(u64, i64), Vec<&String>> = BTreeMap::new();
@@ -500,20 +453,16 @@ fn moved_outside(computed: &BTreeMap<String, Computed>, walked: &[scan::RawFile]
     .collect()
 }
 
-/// Walks the whole vault: the tree and the caches follow what is on disk, and
-/// only files in scope become the engine's files.
 fn rescan(engine: &mut Engine) -> Result<(), String> {
   let (walked, dirs) = scan::walk_all(&engine.root);
   let mut followed = false;
   for (from, to) in moved_outside(&engine.computed, &walked) {
-    // Notes already at the new path are the newer ones; the file starts over.
     if !meta::meta_path(&engine.root, &to).exists() {
       carry(engine, &from, &to);
       followed = true;
     }
   }
   if followed {
-    // A relaunch reads the cache; without this the file would be derived again.
     save_cache(&engine.cache_dir, &engine.computed);
   }
   let keep: Vec<String> = walked.iter().map(|f| f.rel_path.clone()).collect();
@@ -521,7 +470,6 @@ fn rescan(engine: &mut Engine) -> Result<(), String> {
   engine.computed.retain(|rel, _| keep_set.contains(rel));
   engine.vectors.retain(&keep)?;
   engine.tree = scope::tree(&walked);
-  // A folder is in scope when what it holds would be.
   engine.dirs = dirs.into_iter().filter(|dir| engine.scope.contains(&format!("{dir}/"))).collect();
   engine.files = walked.into_iter().filter(|f| engine.scope.contains(&f.rel_path)).collect();
   Ok(())
@@ -531,8 +479,6 @@ fn refresh() -> Result<Value, String> {
   with_engine(rescanned)
 }
 
-/// Saves the folders the user left out and answers with the view they leave.
-/// The first save is what marks the scope as chosen.
 fn set_scope(args: &Value) -> Result<Value, String> {
   let excluded: Vec<String> = serde_json::from_value(args.get("excluded").cloned().unwrap_or(json!([])))
     .map_err(|e| format!("excluded is malformed: {e}"))?;
@@ -542,8 +488,6 @@ fn set_scope(args: &Value) -> Result<Value, String> {
   })
 }
 
-/// Writes dropped items into a vault folder, then rescans so the reply already
-/// lists them; the watcher's later dirty flag only repeats the same scan.
 fn import(args: &Value) -> Result<Value, String> {
   let folder = args.get("folder").and_then(Value::as_str).unwrap_or("");
   let items: Vec<import::Item> = serde_json::from_value(args.get("items").cloned().unwrap_or(json!([])))
@@ -552,8 +496,6 @@ fn import(args: &Value) -> Result<Value, String> {
   landed(&root, import::import_into(&root, folder, &items)?)
 }
 
-/// A small png of the clipboard's picture as a data URL, with its pixel size,
-/// for the offer to show before the user takes it.
 fn clipboard_preview() -> Result<Value, String> {
   use base64::Engine as _;
   let picture = clipboard::read().ok_or("the clipboard holds no image")?;
@@ -573,7 +515,6 @@ fn clipboard_preview() -> Result<Value, String> {
   Ok(json!({ "url": url, "width": width, "height": height }))
 }
 
-/// The picture on the clipboard, imported the way a dropped one is.
 fn import_clipboard(args: &Value) -> Result<Value, String> {
   let folder = args.get("folder").and_then(Value::as_str).unwrap_or("");
   let picture = clipboard::read().ok_or("the clipboard holds no image")?;
@@ -582,18 +523,11 @@ fn import_clipboard(args: &Value) -> Result<Value, String> {
   landed(&root, import::write_into(&root, folder, [Ok((&item, picture.bytes))])?)
 }
 
-/// Records what an import wrote, so only that can be undone, and answers
-/// with the vault that now lists it.
 fn landed(root: &Path, landed: import::Landed) -> Result<Value, String> {
   IMPORTED.lock().expect("imported lock").extend(landed.paths.iter().map(|rel| root.join(rel)));
   Ok(json!({ "imported": landed.paths, "warning": landed.warning, "view": refresh()? }))
 }
 
-/// Takes back an import. Paths it did not write are refused, so the UI cannot
-/// be used to delete the user's own files. A file that cannot be removed does
-/// not stop the rest, and stays undoable; the reply names what was removed, the
-/// last error and the rescanned view. Only an undo where nothing was removed
-/// and something failed is an error.
 fn undo_import(args: &Value) -> Result<Value, String> {
   let rels = rel_paths(args)?;
   let root = vault_root()?;
@@ -621,8 +555,6 @@ fn entry(args: &Value) -> Result<Value, String> {
   })
 }
 
-/// Selects the file in Finder. Only paths the vault already lists are accepted,
-/// so the UI cannot be used to open arbitrary locations.
 fn reveal(args: &Value) -> Result<Value, String> {
   let rel = args.get("relPath").and_then(Value::as_str).ok_or("relPath is required")?;
   let path = with_engine(|engine| {
@@ -637,8 +569,6 @@ fn reveal(args: &Value) -> Result<Value, String> {
   Ok(json!({ "revealed": true }))
 }
 
-/// Puts files the vault lists on the clipboard: their absolute paths one per
-/// line (`as: "path"`), or the files themselves (`as: "file"`).
 fn copy_entries(args: &Value) -> Result<Value, String> {
   let rels = rel_paths(args)?;
   let paths: Vec<PathBuf> = with_engine(|engine| {
@@ -661,8 +591,6 @@ fn rel_paths(args: &Value) -> Result<Vec<String>, String> {
     .map_err(|e| format!("relPaths are malformed: {e}"))
 }
 
-/// Only what the vault already lists may be deleted or moved, so the UI cannot
-/// be used to touch arbitrary locations. Checked for every path before any moves.
 fn listed(engine: &Engine, rels: &[String]) -> Result<(), String> {
   match rels.iter().find(|rel| !engine.files.iter().any(|file| &file.rel_path == *rel)) {
     Some(rel) => Err(format!("{rel} is not in the vault")),
@@ -670,9 +598,6 @@ fn listed(engine: &Engine, rels: &[String]) -> Result<(), String> {
   }
 }
 
-/// Moves files the vault lists to the system Trash in one request and
-/// rescans, so the reply already leaves them out. A request that fails part
-/// way leaves some files moved; the reply says which by looking at the disk.
 fn trash_entries(args: &Value) -> Result<Value, String> {
   let rels = rel_paths(args)?;
   let root = with_engine(|engine| {
@@ -683,16 +608,9 @@ fn trash_entries(args: &Value) -> Result<Value, String> {
   let paths: Vec<PathBuf> = rels.iter().map(|rel| root.join(rel)).collect();
   let error = files::trash(&paths, into.as_deref()).err();
   let trashed: Vec<&String> = rels.iter().filter(|rel| !root.join(rel).exists()).collect();
-  // The sidecar stays behind, so putting the file back restores its tags.
   Ok(json!({ "trashed": trashed, "error": error, "view": refresh()? }))
 }
 
-/// Moves files into another vault folder, numbering a name that is taken the
-/// way Finder does. Tags, the thumbnail and the vector go along, so nothing is
-/// derived again. A file already in the folder stays put. A file that cannot
-/// move does not stop the rest; the reply names the last error, and the view
-/// and the cache follow whatever did move. Only a request where nothing
-/// moved and something failed is an error.
 fn move_entries(args: &Value) -> Result<Value, String> {
   let rels = rel_paths(args)?;
   let folder = args.get("folder").and_then(Value::as_str).unwrap_or("").to_string();
@@ -725,13 +643,9 @@ fn move_entries(args: &Value) -> Result<Value, String> {
   })
 }
 
-/// Makes an empty folder inside a vault folder and rescans, so the reply
-/// already lists it. A name another folder or file holds is refused rather
-/// than numbered: the user typed it and should see why it did not land.
 fn create_folder(args: &Value) -> Result<Value, String> {
   let parent = args.get("parent").and_then(Value::as_str).unwrap_or("").to_string();
   let name = args.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
-  // Finder shows ":" as "/", and a leading dot hides the folder from the walk.
   if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':']) {
     return Err(format!("{name} is not a valid folder name"));
   }
@@ -749,8 +663,6 @@ fn create_folder(args: &Value) -> Result<Value, String> {
   })
 }
 
-/// Copies across the whole vault. Only files whose size another file shares are
-/// read, since only those can be byte copies.
 fn duplicates() -> Result<Value, String> {
   with_engine(|engine| {
     let embedded = engine.vectors.embedded();
@@ -785,11 +697,8 @@ fn save_meta(args: &Value) -> Result<Value, String> {
   })
 }
 
-/// Pictures per Gemini request while vectors are owed.
 const EMBED_BATCH: usize = 8;
 
-/// Up to EMBED_BATCH files that have a thumbnail and no vector yet. A file
-/// without a thumbnail cannot be embedded and would be picked forever.
 fn owed(engine: &Engine) -> Vec<model::Item> {
   let thumbs: BTreeMap<String, String> = engine
     .files
@@ -805,10 +714,6 @@ fn owed(engine: &Engine) -> Vec<model::Item> {
     .collect()
 }
 
-/// One slice of background work: derive thumbnails and analysis for `batch`
-/// files, then embed what still has no vector. Gemini is asked outside the
-/// engine lock, so a search never waits on the network for the indexer. The
-/// frontend calls this in a loop and stops calling it to pause.
 fn index_slice(args: &Value) -> Result<Value, String> {
   let batch = args.get("batch").and_then(Value::as_u64).unwrap_or(2) as usize;
   let gemini = model::gemini();
@@ -834,7 +739,6 @@ fn index_slice(args: &Value) -> Result<Value, String> {
   };
 
   with_engine(|engine| {
-    // The folder may have closed, or the files moved, while Gemini answered.
     let mut embedded_now = 0usize;
     if engine.root == root {
       let present: std::collections::HashSet<&str> = engine.files.iter().map(|f| f.rel_path.as_str()).collect();
@@ -892,7 +796,6 @@ pub fn run_tauri() {
         clip::set_resource_dir(resource_dir);
         clip::sync_if_installed();
       }
-      // A taken port leaves the server off; the settings pane says so.
       let _ = mcp::start();
       Ok(())
     })

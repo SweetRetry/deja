@@ -9,21 +9,15 @@ import { openKeyPage, saveSettings } from "@/features/vault/commands";
 import type { VaultState } from "@/features/vault/machine";
 import { KeyField } from "./KeyField";
 
-/** `dismissed`: closed without a key; not asked again until the next launch. */
 const usePrompt = create<{ open: boolean; dismissed: boolean }>(() => ({ open: false, dismissed: false }));
 
 export const askForKey = () => usePrompt.setState({ open: true });
 
-/** Only the user can fix these: semantic search is on, a folder is settled
- *  enough to look at, and there is no key or Gemini refused it. */
 export function needsKey(vault: Pick<VaultState, "phase" | "settings" | "model" | "library">): boolean {
   if (!vault.settings?.semantic || !vault.library || vault.phase === "opening" || vault.phase === "scoping") return false;
   return vault.model.key === null || vault.model.health === "badKey";
 }
 
-/** Asks for the Gemini key the first time it is missing, instead of a standing
- *  warning. Closing it waits for the next launch; "暂不使用" turns semantic
- *  search off for good, which the settings can undo. */
 export function KeyDialog() {
   const needed = useSession((s) => needsKey(s.vault));
   const settings = useSession((s) => s.vault.settings);

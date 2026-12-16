@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+if [ -n "$branch" ] && [ "$branch" != "main" ]; then
+  printf 'pre-commit: commit directly on main, not %s\n' "$branch" >&2
+  exit 1
+fi

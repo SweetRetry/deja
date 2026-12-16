@@ -1,5 +1,3 @@
-// Deterministic image analysis: PNG decode (what sips hands us), OKLab
-// conversion, k-means for the dominant colors, and a dHash for "find similar".
 use crate::ColorShare;
 
 pub fn fnv64(bytes: &[u8]) -> u64 {
@@ -75,7 +73,6 @@ pub fn distance(x: Oklab, y: Oklab) -> f64 {
   ((x.l - y.l).powi(2) + (x.a - y.a).powi(2) + (x.b - y.b).powi(2)).sqrt()
 }
 
-/// The colour names people sort pictures by, one per swatch in the filter menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
   Black,
@@ -93,8 +90,6 @@ pub enum Family {
 }
 
 impl Family {
-  /// Every family, in the order the filter menu shows its swatches. Search
-  /// answers colour counts in this order.
   pub const ALL: [Family; 12] = [
     Family::Black,
     Family::Grey,
@@ -110,7 +105,6 @@ impl Family {
     Family::Pink,
   ];
 
-  /// The name the filter sends.
   pub fn name(self) -> &'static str {
     match self {
       Family::Black => "black",
@@ -128,8 +122,6 @@ impl Family {
     }
   }
 
-  /// A family by its name, or by a hex it names: the filter menu sent its
-  /// swatch's hex before it knew the names.
   pub fn parse(text: &str) -> Option<Family> {
     Family::ALL
       .into_iter()
@@ -138,8 +130,6 @@ impl Family {
   }
 }
 
-/// Hue anchors in OKLCH degrees, measured off the swatches. A colour takes the
-/// nearest anchor, so the circle is a partition and no hue falls between names.
 const HUES: [(f64, Family); 8] = [
   (27.0, Family::Red),
   (55.0, Family::Orange),
@@ -151,7 +141,6 @@ const HUES: [(f64, Family); 8] = [
   (350.0, Family::Pink),
 ];
 
-/// Below this chroma a colour is a grey; below MUTED it is also a hue.
 const GREY: f64 = 0.035;
 const MUTED: f64 = 0.07;
 
@@ -172,7 +161,6 @@ fn hue_family(lab: Oklab) -> Family {
     .expect("anchors");
   let chroma = lab.a.hypot(lab.b);
   match family {
-    // Brown is a dark orange, and a dark dusty red reads as brown too.
     Family::Orange if lab.l < 0.58 => Family::Brown,
     Family::Red if lab.l < 0.58 && chroma < MUTED => Family::Brown,
     Family::Red if lab.l > 0.70 => Family::Pink,
@@ -180,8 +168,6 @@ fn hue_family(lab: Oklab) -> Family {
   }
 }
 
-/// Every name a palette colour answers to. A muted colour answers to both its
-/// hue and its grey, the way a navy is blue and also dark.
 fn families(lab: Oklab) -> impl Iterator<Item = Family> {
   let chroma = lab.a.hypot(lab.b);
   let grey = (chroma < MUTED).then(|| neutral(lab));
@@ -189,7 +175,6 @@ fn families(lab: Oklab) -> impl Iterator<Item = Family> {
   grey.into_iter().chain(hue)
 }
 
-/// The one name a picked colour stands for: its hue unless it is a grey.
 pub fn family_of(lab: Oklab) -> Family {
   if lab.a.hypot(lab.b) >= GREY {
     hue_family(lab)
@@ -198,12 +183,6 @@ pub fn family_of(lab: Oklab) -> Family {
   }
 }
 
-/// Whether an image's palette carries a colour. Each palette colour is named
-/// (families) and the shares that carry the picked name add up. The previous
-/// matcher took a radius around each swatch, which left navy, forest green and
-/// pure black outside every swatch: 17 of 62 real images matched none, 3 do now.
-/// Neutrals sit in the shadows and backgrounds of most photos, so they must
-/// cover more of the image to count.
 pub fn palette_matches(colors: &[ColorShare], want: Family) -> bool {
   let covered: f64 = colors
     .iter()
@@ -234,8 +213,6 @@ pub struct Image {
   pub rgb: Vec<u8>,
 }
 
-/// Minimal PNG decoder for what `sips` writes: 8-bit, non-interlaced,
-/// color types 0, 2, 4 and 6.
 pub fn decode_png(bytes: &[u8]) -> Option<Image> {
   if bytes.len() < 8 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
     return None;
@@ -269,8 +246,6 @@ pub fn decode_png(bytes: &[u8]) -> Option<Image> {
   if depth != 8 || width == 0 || height == 0 {
     return None;
   }
-  // Type 3 (palette) is refused with the rest: its bytes are PLTE indexes,
-  // not grey levels, and `sips -Z 32` never writes it.
   let channels = match color_type {
     0 => 1,
     2 => 3,
@@ -324,8 +299,6 @@ pub fn decode_png(bytes: &[u8]) -> Option<Image> {
   }
   let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
   for pixel in pixels.chunks_exact(channels) {
-    // Grey (with or without alpha) is spread over three channels; colour
-    // keeps its first three and drops alpha.
     if channels < 3 {
       rgb.extend_from_slice(&[pixel[0], pixel[0], pixel[0]]);
     } else {
@@ -335,7 +308,6 @@ pub fn decode_png(bytes: &[u8]) -> Option<Image> {
   Some(Image { width, height, rgb })
 }
 
-/// Average the image down to `side` x `side`, which is all the analysis needs.
 pub fn thumbnail(image: &Image, side: u32) -> Vec<Rgb> {
   let mut out = Vec::with_capacity((side * side) as usize);
   let (w, h) = (image.width as usize, image.height as usize);
@@ -376,7 +348,6 @@ impl Lcg {
   }
 }
 
-/// Index of the centre closest to `lab`; the first wins a tie.
 fn nearest(centers: &[Oklab], lab: Oklab) -> usize {
   let mut best = 0;
   let mut best_distance = f64::MAX;
@@ -390,8 +361,6 @@ fn nearest(centers: &[Oklab], lab: Oklab) -> usize {
   best
 }
 
-/// k-means in OKLab over the 32x32 sample. Colors under 10% are dropped, so a
-/// monochrome poster reports one color and a sunset reports three.
 pub fn dominant_colors(sample: &[Rgb], min_share: f64, max_colors: usize) -> Vec<ColorShare> {
   if sample.is_empty() {
     return Vec::new();
@@ -424,8 +393,6 @@ pub fn dominant_colors(sample: &[Rgb], min_share: f64, max_colors: usize) -> Vec
       centers[j] = Oklab { l: sum.l / n, a: sum.a / n, b: sum.b / n };
     }
   }
-  // Each sample adds its share to its centre; centres that ended up on top of
-  // each other count as one colour.
   let total = labs.len() as f64;
   let mut merged: Vec<(Oklab, f64)> = Vec::new();
   for lab in &labs {
@@ -447,9 +414,6 @@ pub fn dominant_colors(sample: &[Rgb], min_share: f64, max_colors: usize) -> Vec
     .collect()
 }
 
-/// 64-bit dHash: the sample averaged down to 9x8 grey, each bit whether a cell
-/// is brighter than its right neighbour. The whole picture goes into the
-/// hash, so two pictures that only share a corner do not look alike.
 pub fn dhash(sample: &[Rgb], side: u32) -> String {
   let side = side as usize;
   if sample.len() != side * side || side < 9 {
@@ -495,7 +459,6 @@ mod tests {
 
   #[test]
   fn grey_portrait_is_not_dark_blue() {
-    // A black-and-white photo from the assets folder.
     let grey = palette(&[("#444444", 0.25), ("#363636", 0.20), ("#575757", 0.17)]);
     assert!(!palette_matches(&grey, Family::Blue));
     assert!(palette_matches(&grey, Family::Grey), "it is a grey picture");
@@ -539,8 +502,6 @@ mod tests {
 
   #[test]
   fn every_swatch_names_itself() {
-    // COLOR_PRESETS in src/lib/types.ts, in its order: colour counts come
-    // back in Family::ALL order and the menu reads them by position.
     let swatches = [
       ("#1b1b1b", Family::Black),
       ("#717171", Family::Grey),
@@ -563,7 +524,6 @@ mod tests {
 
   #[test]
   fn dark_and_muted_shades_find_their_hue() {
-    // Palettes from real images that used to match no swatch at all.
     let navy = palette(&[("#0d1029", 0.351), ("#1f1d45", 0.223), ("#332b6a", 0.169)]);
     assert!(palette_matches(&navy, Family::Blue));
     let forest = palette(&[("#2c4932", 0.313), ("#223c24", 0.188), ("#0e230f", 0.159)]);
@@ -590,7 +550,6 @@ mod tests {
     assert!(hex_to_oklab("bogus").is_none());
   }
 
-  /// A one-IDAT, filter-0 PNG. CRCs are zero: the decoder never checks them.
   fn png(color_type: u8, width: u32, height: u32, rows: &[u8], extra: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
     let chunk = |kind: &[u8; 4], body: &[u8]| {
       let mut out = (body.len() as u32).to_be_bytes().to_vec();
@@ -614,7 +573,6 @@ mod tests {
 
   #[test]
   fn every_sips_colour_type_decodes_to_rgb() {
-    // 2x1 pixels: grey 10 and 200; rgb (1,2,3) and (4,5,6); alpha is dropped.
     let grey = decode_png(&png(0, 2, 1, &[0, 10, 200], &[])).expect("grey");
     assert_eq!(grey.rgb, [10, 10, 10, 200, 200, 200]);
     let grey_alpha = decode_png(&png(4, 2, 1, &[0, 10, 255, 200, 0], &[])).expect("grey+alpha");
@@ -627,19 +585,12 @@ mod tests {
 
   #[test]
   fn a_palette_png_is_refused_not_read_as_grey() {
-    // Colour type 3 stores palette indexes, and the decoder carries no PLTE.
-    // Reading the indexes as grey levels gave a near-black palette for a red
-    // and blue picture. sips never writes type 3 for the 32px sample (every
-    // `sips -Z 32` output of a palette PNG came back as type 2), so refusing
-    // takes the same "no sample" path a damaged file takes.
     let palette = png(3, 2, 1, &[0, 0, 1], &[(b"PLTE", vec![255, 0, 0, 0, 0, 255])]);
     assert!(decode_png(&palette).is_none());
   }
 
   #[test]
   fn gradient_palette_is_stable() {
-    // Pinned from the k-means as first written; a change here is a change in
-    // what every indexed picture reports.
     let sample: Vec<Rgb> = (0..32 * 32)
       .map(|i| {
         let (x, y) = ((i % 32) as f64 / 31.0, (i / 32) as f64 / 31.0);
@@ -664,8 +615,6 @@ mod tests {
 
   #[test]
   fn dhash_reads_the_whole_picture() {
-    // Same flat top-left corner, different everything else: the old hash read
-    // only that corner and called these two the same picture.
     let ramp = |flip: bool| -> Vec<Rgb> {
       (0..32 * 32)
         .map(|i| {

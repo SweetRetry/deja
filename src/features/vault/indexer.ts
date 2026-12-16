@@ -1,5 +1,3 @@
-// Background work for the open folder, each loop owned by one watch so it
-// starts and stops with exactly the state that allows it.
 import { toast } from "sonner";
 import { dispatch, watch } from "@/app/store";
 import { api } from "@/lib/bridge";
@@ -7,15 +5,12 @@ import { humanError } from "@/lib/errors";
 import { shouldIndex } from "./machine";
 
 const BATCH = 4;
-/** Back to back while files are waiting; a slow beat once a slice finds nothing. */
 const BUSY_GAP = 50;
 const IDLE_GAP = 500;
 const DIRTY_POLL = 2000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One slice at a time, never overlapping. The machine decides whether a slice
- *  may run, so a paused, finished or failed folder simply stops the loop. */
 function indexLoop() {
   return watch(
     (s) => [s.vault.library?.root ?? null, shouldIndex(s.vault), s.vault.modelEpoch] as const,
@@ -51,7 +46,6 @@ function indexLoop() {
   );
 }
 
-/** Finder changes arrive through FSEvents in Rust; this poll folds them in. */
 function dirtyPoll() {
   return watch(
     (s) => [s.vault.library?.root ?? null] as const,
@@ -65,7 +59,6 @@ function dirtyPoll() {
             const { dirty } = await api.takeDirty();
             if (dirty && !stopped) dispatch({ type: "RESCANNED", view: await api.refresh() });
           } catch {
-            /* the folder may be mid-move; the next poll retries */
           }
         }
       })();

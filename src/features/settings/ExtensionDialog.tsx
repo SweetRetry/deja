@@ -49,8 +49,6 @@ function Step({
   );
 }
 
-/** Polls for as long as it is on screen, so the status line turns green the
- *  moment Chrome loads the extension. */
 function useExtensionStatus() {
   const [status, setStatus] = useState<ExtensionStatus | null>(null);
   useEffect(() => {
@@ -77,8 +75,6 @@ function statusLine(status: ExtensionStatus | null): { tone: "muted" | "warning"
   return { tone: "muted", label: "等待 Chrome 插件连接…" };
 }
 
-/** The three install steps and a live connection line; the settings page shows
- *  it inline, onboarding wraps it in a dialog. */
 export function ExtensionGuide() {
   const status = useExtensionStatus();
   const [busy, setBusy] = useState(false);

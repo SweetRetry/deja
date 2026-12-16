@@ -3,10 +3,6 @@ import { openViewer } from "@/features/browse/commands";
 import { fileUrl, thumbUrl } from "@/lib/bridge";
 import type { Entry } from "@/lib/types";
 
-/** A fixed-height stage: stepping through files keeps everything below it in
- *  place. A wide picture rests on the stage's floor, so the space it leaves
- *  sits under the header instead of between the picture and its details.
- *  The picture carries no layoutId: the wall tile owns the one the viewer grows. */
 export function Preview({ entry }: { entry: Entry }) {
   const root = useRoot();
   if (!root) return null;

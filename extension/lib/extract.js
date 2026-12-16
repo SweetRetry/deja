@@ -1,8 +1,3 @@
-/**
- * Pure URL and metadata extraction rules for clipping images from Pinterest and
- * general web pages. Shared by the service worker and unit tests.
- */
-
 const PINIMG_SIZE_RE = /(\/)(?:75x75_RS|136x136|170x|236x|474x|564x|600x315|736x|1200x)(\/)/i;
 const TRACKING_PARAMS = new Set([
   "utm_source",
@@ -29,14 +24,9 @@ function dedupe(urls) {
   return out;
 }
 
-/**
- * Parses an HTML srcset attribute and returns URLs ordered from largest
- * descriptor to smallest.
- */
 export function parseSrcset(srcset, baseUrl) {
   if (!srcset || typeof srcset !== "string") return [];
   const entries = [];
-  // Split on commas that separate srcset items rather than commas inside URLs.
   for (const part of srcset.split(/,(?=\s*[^\s,]+(?:\s+\d+(?:\.\d+)?[wx])?\s*$|\s*https?:\/\/|\s*\/)/)) {
     const tokens = part.trim().split(/\s+/);
     if (!tokens[0]) continue;
@@ -61,10 +51,6 @@ export function parseSrcset(srcset, baseUrl) {
   return dedupe(entries.map((entry) => entry.url));
 }
 
-/**
- * Upgrades known CDN image URLs (Pinterest, X/Twitter, Dribbble) to their
- * highest-resolution variants while keeping safe fallbacks.
- */
 export function upgradeImageUrl(url) {
   if (!url || !/^https?:\/\//i.test(url)) return [];
   let parsed;
@@ -75,7 +61,6 @@ export function upgradeImageUrl(url) {
   }
   const host = parsed.hostname.toLowerCase();
 
-  // Pinterest CDN: try originals (same ext + jpg/png fallback) -> 736x -> original URL.
   if (host === "i.pinimg.com" || host.endsWith(".pinimg.com")) {
     const candidates = [];
     if (PINIMG_SIZE_RE.test(parsed.pathname)) {
@@ -92,14 +77,12 @@ export function upgradeImageUrl(url) {
     return dedupe(candidates);
   }
 
-  // X / Twitter CDN: request name=orig.
   if (host === "pbs.twimg.com") {
     const orig = new URL(url);
     orig.searchParams.set("name", "orig");
     return dedupe([orig.href, url]);
   }
 
-  // Dribbble CDN: strip resize parameters to fetch the uploaded asset.
   if (host === "cdn.dribbble.com" && parsed.searchParams.has("resize")) {
     const clean = new URL(url);
     clean.searchParams.delete("resize");
@@ -110,10 +93,6 @@ export function upgradeImageUrl(url) {
   return [url];
 }
 
-/**
- * Builds the ordered list of candidate image URLs for Déjà to try, highest
- * resolution first.
- */
 export function buildCandidateUrls({ srcUrl, srcsetUrls = [], currentSrc }) {
   const expanded = [];
   for (const url of [...srcsetUrls, currentSrc, srcUrl]) {
@@ -123,9 +102,6 @@ export function buildCandidateUrls({ srcUrl, srcsetUrls = [], currentSrc }) {
   return dedupe(expanded);
 }
 
-/**
- * Strips common tracking parameters while keeping meaningful page identifiers.
- */
 export function cleanSourceUrl(rawUrl) {
   if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return null;
   try {
@@ -148,10 +124,6 @@ export function cleanSourceUrl(rawUrl) {
   }
 }
 
-/**
- * Picks the best source link for a clipped image: a Pinterest pin URL beats
- * a generic feed URL, and a page URL beats a raw CDN image URL.
- */
 export function resolveSourceUrl({ pinUrl, linkUrl, pageUrl, srcUrl }) {
   if (pinUrl) {
     const cleaned = cleanSourceUrl(pinUrl);
@@ -172,11 +144,6 @@ export function resolveSourceUrl({ pinUrl, linkUrl, pageUrl, srcUrl }) {
   return cleanSourceUrl(srcUrl);
 }
 
-/**
- * Derives a short, readable filename stem when the page offers a good signal
- * (such as a Pinterest pin ID), otherwise returns null so Déjà falls back to
- * the URL filename.
- */
 export function deriveFilename({ source, alt, pageTitle }) {
   if (source) {
     const pinMatch = source.match(/pinterest\.[^/]+\/pin\/(\d+)/i);
@@ -197,7 +164,6 @@ function cleanTitleSnippet(raw) {
     .replace(/^(?:Image|Photo|Picture|This may contain:?)\s*/i, "")
     .trim();
   if (!cleaned || cleaned.length < 2) return "";
-  // Keep file names concise in Finder; skip noisy long SEO sentences.
   if (cleaned.length > 48) {
     const cut = cleaned.slice(0, 48).replace(/\s+\S*$/, "").trim();
     return cut.length >= 6 ? cut : cleaned.slice(0, 40).trim();

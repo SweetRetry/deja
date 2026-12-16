@@ -18,9 +18,6 @@ const TYPES: Record<string, string> = {
   ".mkv": "video/x-matroska",
 };
 
-/** The browser build has no file access, so pictures are read from `/vault/…`.
- *  `DEJA_SHOTS_VAULT` maps that prefix onto any folder on disk, which is how the
- *  README pictures and the promo are taken on a vault outside `public/`. */
 function shotsVault(): Plugin {
   const root = process.env.DEJA_SHOTS_VAULT;
   return {
@@ -55,7 +52,6 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**"] },
     proxy: {
-      // The e2e build runs the real Rust backend behind this proxy.
       "/api": { target: "http://127.0.0.1:5177", changeOrigin: false },
     },
   },

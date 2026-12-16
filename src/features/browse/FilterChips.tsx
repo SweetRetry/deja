@@ -6,7 +6,6 @@ import { narrowing } from "./filter";
 
 type Chip = { id: string; label: string; text: string; remove: () => void; swatch?: string };
 
-/** Active narrowing filters, removable in place without reopening the panel. */
 export function FilterChips() {
   const filter = useSession((s) => s.browse.filter);
   const { kind, rating, color } = narrowing(filter);
@@ -24,7 +23,6 @@ export function FilterChips() {
   }
   if (color) chips.push({ id: "color", label: "移除筛选：主色", text: "主色", swatch: color, remove: () => patchFilter({ color: "" }) });
 
-  // Relative so a leaving chip, lifted out of the flow by popLayout, keeps its place while the rest slide over.
   return (
     <div className="relative flex shrink-0 items-center gap-2">
       <AnimatePresence mode="popLayout" initial={false}>

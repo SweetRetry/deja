@@ -2,10 +2,6 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
 import { CheckIcon, MinusIcon } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 
-/** Off sits on surface-2 with the input edge; on and mixed fill with the
- *  foreground, since a list of them would spend the scarce accent at once;
- *  disabled reads as surface-1 whatever its state. A toggle is often one of a
- *  quick run (Space down a list), so the state swaps without a transition. */
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root

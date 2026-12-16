@@ -4,8 +4,6 @@ import { api } from "@/lib/bridge";
 import { humanError } from "@/lib/errors";
 import type { EntryMeta } from "@/lib/types";
 
-/** Tags, rating and note are undoable and rarely fail: shown at once, written
- *  in the background, and reverted with a toast if the write fails. */
 export async function editMeta(relPath: string, part: Partial<EntryMeta>) {
   const entry = session().vault.library?.byPath[relPath];
   if (!entry) return;

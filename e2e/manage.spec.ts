@@ -4,14 +4,11 @@ import { join } from "node:path";
 import { openFolder, scratchVault, toast } from "./helpers";
 import { SCRATCH_TRASH } from "./scratch-trash";
 
-// Managing many files at once, on a scratch copy of the fixture vault with a
-// scratch Trash. The fixture ships 黄昏逆光-01 and -02 as the same bytes.
 const ORIGINAL = "摄影/人像/黄昏逆光-01.jpg";
 const COPY = "摄影/人像/黄昏逆光-02.jpg";
 const OTHER = "摄影/人像/逆光-03.jpg";
 
 const vault = scratchVault("manage", (path) => {
-  // The older of two byte copies is the one to keep; make that one -01.
   utimesSync(join(path, ORIGINAL), new Date(2020, 0, 1), new Date(2020, 0, 1));
   rmSync(SCRATCH_TRASH, { recursive: true, force: true });
 });
@@ -52,7 +49,6 @@ test("⌘ 点按选中三项，从检视面板移到另一个文件夹", async (
   await page.getByRole("menuitem", { name: "海报" }).click();
   await expect(toast(page, "success")).toContainText("已将 3 项素材移到「海报」");
   expect(existsSync(join(vault.path, "海报/逆光-03.jpg"))).toBe(true);
-  // Finder may leave a .DS_Store behind; no picture stays.
   expect(readdirSync(join(vault.path, "摄影/人像")).filter((name) => !name.startsWith("."))).toEqual([]);
 });
 
@@ -70,11 +66,8 @@ test("重复素材按组列出，选中多余副本后移到废纸篓", async ({
   await page.getByRole("menuitem", { name: "移到废纸篓", exact: true }).click();
 
   await expect(page.getByTestId("duplicate-summary")).toHaveText("没有重复");
-  // The tile leaves before Finder answers; the toast is the answer.
   await expect(toast(page, "success")).toContainText("移到废纸篓");
   expect(readdirSync(SCRATCH_TRASH)).toEqual(["黄昏逆光-02.jpg"]);
   await page.getByRole("button", { name: "返回全部素材" }).click();
   await expect(page.getByTestId("thumb")).toHaveCount(11);
 });
-
-

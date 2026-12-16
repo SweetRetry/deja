@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checks, indexedFiles, normalize, rootFiles, sameScope, selectAll, selectNone, toggle } from "./scope-tree.ts";
 
-// 3 files sit directly in the root, 2 directly in 海报.
 const tree = [
   { path: "", files: 20 },
   { path: "人像", files: 5 },

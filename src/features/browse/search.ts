@@ -1,6 +1,3 @@
-// Searches whenever an input, the files or Gemini's readiness change. Input changes
-// are what the user asked for and dim the wall while they run; the rest swap
-// results in place.
 import { toast } from "sonner";
 import { RANKING_KEY, SORT_KEY, dispatch, session, watch, type Session } from "@/app/store";
 import { api } from "@/lib/bridge";
@@ -28,9 +25,6 @@ async function search(quiet: boolean) {
 
 const COPIES_DEBOUNCE = 1000;
 
-/** Compares the vault for copies whenever its files change, so the sidebar
- *  can count them and the duplicates view opens on an answer. A file just
- *  indexed brings the hash that finds its near copies. */
 function countCopies(): () => void {
   return watch(
     (s) => [s.vault.library?.root ?? null, s.vault.revision] as const,
@@ -68,10 +62,6 @@ export function startSearch(): () => void {
     selectInputs,
     (next, previous) => {
       if (!next[0]) return;
-      // A newly opened folder already shows its files, so its first search is
-      // quiet too; it applies the stored sort and counts the color swatches.
-      // Picking a folder in the sidebar is navigation, not typing: it searches
-      // at once and swaps the wall without dimming it first.
       const intent = classify(previous && inputsOf(previous), inputsOf(next));
       if (intent === "navigated") {
         void search(true);

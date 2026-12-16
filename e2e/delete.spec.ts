@@ -4,9 +4,6 @@ import { join } from "node:path";
 import { openFolder, scratchVault, toast } from "./helpers";
 import { SCRATCH_TRASH } from "./scratch-trash";
 
-// Deleting happens on a scratch copy of the fixture vault, and the backend is
-// started with a scratch Trash, so a run leaves neither the fixtures nor the
-// user's own Trash touched.
 const DELETED = "摄影/人像/黄昏逆光-01.jpg";
 const NAME = "黄昏逆光-01.jpg";
 
@@ -27,12 +24,9 @@ test("右键删除把素材移到废纸篓，墙上不再有它", async ({ page 
 
   await expect(page.getByTestId("thumb")).toHaveCount(11);
   await expect(page.locator(`[data-rel-path="${DELETED}"]`)).toHaveCount(0);
-  // The tile leaves before Finder answers; the toast is the answer.
   await expect(toast(page, "success")).toContainText("移到废纸篓");
-  // The file is where the user can still get it back.
   expect(existsSync(join(vault.path, DELETED))).toBe(false);
   expect(readdirSync(SCRATCH_TRASH)).toContain(NAME);
-  // The inspector moves on instead of going blank.
   await expect(inspector(page)).not.toHaveAttribute("data-entry", DELETED);
   await expect(toast(page, "success")).toContainText("移到废纸篓");
 });
@@ -50,8 +44,6 @@ test("斜杠以外的路径不被接受", async ({ page }) => {
   expect(answer.ok).toBe(false);
   expect(answer.error).toContain("is not in the vault");
 });
-
-
 
 test("设置打开时 ⌘⌫ 不删除选中的素材", async ({ page }) => {
   await openVault(page);

@@ -1,5 +1,3 @@
-// Embeddings from Gemini's gemini-embedding-2. Pictures and text queries land
-// in one space, so a sentence ranks pictures directly.
 use base64::Engine as _;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -9,24 +7,17 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 pub const MODEL: &str = "gemini-embedding-2";
-/// Measured on a 52-picture vault: 768 keeps 97% of the 3072-wide top 5 at a
-/// quarter of the storage; 512 drops to 90%.
 pub const DIM: usize = 768;
 pub const KEY_PAGE: &str = "https://aistudio.google.com/apikey";
 const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents";
-/// Google's retrieval prefix for this model. On the 52-picture set it was the
-/// only wording whose matches all scored above the 99th percentile of non-matches.
 const QUERY_PREFIX: &str = "task: search result | query: ";
 const QUERY_CACHE: usize = 64;
 
 pub enum Item {
   Text { id: String, text: String },
-  /// A thumbnail PNG in the cache.
   Image { id: String, image: PathBuf },
 }
 
-/// Why Gemini gave no vectors. Each one holds further calls for a while, so a
-/// bad key or a spent quota is not hit again by every index slice.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum Failure {
@@ -38,7 +29,6 @@ pub enum Failure {
 }
 
 impl Failure {
-  /// None holds until the key changes.
   fn hold_for(self, retry_after: Option<Duration>) -> Option<Duration> {
     match self {
       Failure::BadKey => None,
@@ -55,11 +45,9 @@ struct Hold {
 }
 
 static HOLD: Mutex<Option<Hold>> = Mutex::new(None);
-/// The keychain is asked once; set_key keeps this copy current.
 static KEY: Mutex<Option<Option<String>>> = Mutex::new(None);
 static QUERIES: Mutex<VecDeque<(String, Vec<f32>)>> = Mutex::new(VecDeque::new());
 
-/// The failure still holding calls back, if any.
 pub fn failure() -> Option<Failure> {
   let mut hold = HOLD.lock().unwrap_or_else(|p| p.into_inner());
   match &*hold {
@@ -84,12 +72,10 @@ fn key() -> Option<String> {
   KEY.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_with(crate::keychain::read).clone()
 }
 
-/// The last four characters, enough to tell keys apart; the key itself never leaves Rust.
 pub fn key_hint() -> Option<String> {
   key().map(|key| key.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect())
 }
 
-/// Stores the key, or forgets it when empty, and lifts any hold the old key earned.
 pub fn set_key(raw: &str) -> Result<(), String> {
   let key = raw.trim();
   if key.is_empty() {
@@ -104,7 +90,6 @@ pub fn set_key(raw: &str) -> Result<(), String> {
   Ok(())
 }
 
-/// The client, when semantic search is on and a key is stored.
 pub struct Gemini {
   key: String,
 }
@@ -117,7 +102,6 @@ pub fn gemini() -> Option<Gemini> {
 }
 
 impl Gemini {
-  /// Vectors for the items that could be read, in their order.
   pub fn embed(&self, items: &[Item]) -> Result<Vec<(String, Vec<f32>)>, Failure> {
     if let Some(failure) = failure() {
       return Err(failure);
@@ -136,8 +120,6 @@ impl Gemini {
     }
   }
 
-  /// A search query's vector. Every index slice replays the search, so the
-  /// same query is asked of Gemini once.
   pub fn query(&self, query: &str) -> Result<Vec<f32>, Failure> {
     if let Some((_, vector)) = QUERIES.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|(text, _)| text == query) {
       return Ok(vector.clone());
@@ -152,15 +134,12 @@ impl Gemini {
     Ok(vector)
   }
 
-  /// One real call, past any hold, so the settings pane can say whether the key works.
   pub fn verify(&self) -> Result<(), Failure> {
     release();
     self.embed(&[Item::Text { id: String::new(), text: "ping".into() }]).map(|_| ())
   }
 }
 
-/// The batchEmbedContents body, and the ids of the items it carries. A
-/// thumbnail that cannot be read is left out rather than failing the batch.
 fn request_body(items: &[Item]) -> (Vec<String>, Value) {
   let mut ids = Vec::new();
   let mut requests = Vec::new();
@@ -221,7 +200,6 @@ fn parse_vectors(body: &str) -> Option<Vec<Vec<f32>>> {
     .collect()
 }
 
-/// Reads Google's error body (google.rpc.Status) into what the app can act on.
 fn classify(status: u16, body: &str) -> (Failure, Option<Duration>) {
   let value: Value = serde_json::from_str(body).unwrap_or_default();
   let error = &value["error"];

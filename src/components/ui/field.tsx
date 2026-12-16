@@ -1,4 +1,3 @@
-/** One labelled row inside a panel: a quiet label above its control. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div data-slot="field" className="flex flex-col gap-2">

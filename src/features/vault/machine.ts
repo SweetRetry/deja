@@ -1,14 +1,9 @@
-// The folder's lifecycle. Every bug this project hit came from the same shape:
-// an async result landing in a state that no longer existed. Here each event
-// declares which phases accept it, so a stale response is dropped instead of
-// overwriting the present.
 import type { AppSettings, Entry, EntryMeta, ModelFailure, ModelStatus, Scope, VaultView } from "../../lib/types.ts";
 import type { Progress, SessionEvent } from "./events.ts";
 
 export type Phase =
   | "idle"
   | "opening"
-  /** Opened for the first time: waits for the user to pick what to index. */
   | "scoping"
   | "deriving"
   | "embedding"
@@ -16,42 +11,30 @@ export type Phase =
   | "paused"
   | "failed";
 
-/** The Gemini side. `key` is the stored key's last four characters: undefined
- *  until the backend answers, null when none is stored. `health` is what the
- *  last call said; unknown until one is made. */
 export type Model = { key: string | null | undefined; health: "unknown" | "ready" | ModelFailure };
 
 type IndexPhase = Extract<Phase, "deriving" | "embedding">;
 
-/** The open folder, with every file stored once by path. Result lists hold paths. */
 export type Library = {
   root: string;
   folders: string[];
   scope: Scope;
   byPath: Record<string, Entry>;
-  /** Files under each folder path; "" is the whole vault. */
   counts: Record<string, number>;
 };
 
-/** An edit not yet confirmed by disk, and the entry to return to if it fails. */
 type Saving = { count: number; original: Entry };
 
 export type VaultState = {
   phase: Phase;
-  /** Where resume returns to; set only while paused. */
   pausedFrom: IndexPhase | null;
-  /** The folder asked for while opening; then the one open. */
   path: string | null;
   library: Library | null;
   progress: Progress;
   model: Model;
-  /** Bumped when Gemini turns ready, so the last search can be replayed. */
   modelEpoch: number;
-  /** Bumped whenever the files behind the current results changed. */
   revision: number;
-  /** Why the last open failed, worded by the backend. */
   error: string | null;
-  /** Null until the backend answers. */
   settings: AppSettings | null;
   saving: Record<string, Saving>;
 };
@@ -86,17 +69,30 @@ function metaOf(entry: Entry): EntryMeta {
   return { tags: entry.tags, rating: entry.rating, note: entry.note, source: entry.source };
 }
 
-/** A fresh entry from disk, except that an edit still being written keeps its local value. */
 function adopt(entry: Entry, byPath: Record<string, Entry>, saving: Record<string, Saving>): Entry {
   const local = saving[entry.relPath] ? byPath[entry.relPath] : undefined;
   return local ? { ...entry, ...metaOf(local) } : entry;
 }
 
-/** Adds fresh entries to the ones held: a search answer lists only some files. */
 function merge(byPath: Record<string, Entry>, fresh: Entry[], saving: Record<string, Saving>): Record<string, Entry> {
   const next = { ...byPath };
   for (const entry of fresh) next[entry.relPath] = adopt(entry, byPath, saving);
   return next;
+}
+
+function pruneSaving(saving: Record<string, Saving>, byPath: Record<string, Entry>): Record<string, Saving> {
+  const entries = Object.entries(saving);
+  if (entries.length === 0) return saving;
+  let changed = false;
+  const next: Record<string, Saving> = {};
+  for (const [key, value] of entries) {
+    if (key in byPath) {
+      next[key] = value;
+    } else {
+      changed = true;
+    }
+  }
+  return changed ? next : saving;
 }
 
 function libraryOf(view: VaultView, saving: Record<string, Saving>, previous: Library | null): Library {
@@ -112,18 +108,15 @@ function libraryOf(view: VaultView, saving: Record<string, Saving>, previous: Li
     root: view.root,
     folders: view.folders,
     scope: view.scope,
-    // A view lists every file, so a file missing from it is gone.
     byPath: Object.fromEntries(view.entries.map((entry) => [entry.relPath, adopt(entry, previous?.byPath ?? {}, saving)])),
     counts,
   };
 }
 
-/** Whether a query is ranked by picture content: switched on, with a key to ask Gemini with. */
 export function semanticOn(vault: Pick<VaultState, "settings" | "model">): boolean {
   return Boolean(vault.settings?.semantic && vault.model.key);
 }
 
-/** Moves health; turning ready bumps the epoch so the last search replays. */
 function withHealth(vault: VaultState, key: string | null | undefined, health: Model["health"]): VaultState {
   if (vault.model.key === key && vault.model.health === health) return vault;
   const epoch = health === "ready" && vault.model.health !== "ready" ? vault.modelEpoch + 1 : vault.modelEpoch;
@@ -134,7 +127,6 @@ function healthOf({ failure }: ModelStatus, tried: boolean): Model["health"] {
   return failure ?? (tried ? "ready" : "unknown");
 }
 
-/** Only these phases may run a slice; everything else drops the tick. */
 export function shouldIndex(vault: VaultState): boolean {
   return vault.phase === "deriving" || vault.phase === "embedding";
 }
@@ -146,11 +138,9 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
       return { ...vault, phase: "opening", error: null, pausedFrom: null, path: event.path };
 
     case "OPENED":
-      // A slow open that lands after the user closed the folder is stale.
       if (vault.phase !== "opening") return vault;
       return {
         ...vault,
-        // Nothing is indexed before the user has said what to index.
         phase: event.view.scope.chosen ? phaseFor(progressOf(event.view)) : "scoping",
         path: event.view.root,
         library: libraryOf(event.view, {}, null),
@@ -161,22 +151,21 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
 
     case "OPEN_FAILED":
       if (vault.phase !== "opening") return vault;
-      return { ...vault, phase: "failed", error: event.error, path: null, library: null };
+      return { ...vault, phase: "failed", error: event.error, path: null, library: null, saving: {} };
 
     case "CLOSE":
-      // Gemini's state and the settings outlive the folder.
       return { ...initialVault, model: vault.model, modelEpoch: vault.modelEpoch, settings: vault.settings };
 
     case "RESCANNED":
     case "SCOPED": {
-      // Counts always update; the phase only moves while the folder is being
-      // worked on or has settled. A pause holds, and so does an unanswered
-      // scope question unless this is its answer.
       if (!vault.library || vault.phase === "opening") return vault;
+      const library = libraryOf(event.view, vault.saving, vault.library);
+      const saving = pruneSaving(vault.saving, library.byPath);
       const held = vault.phase === "paused" || (vault.phase === "scoping" && event.type !== "SCOPED");
       return {
         ...vault,
-        library: libraryOf(event.view, vault.saving, vault.library),
+        library,
+        saving,
         progress: progressOf(event.view),
         phase: held ? vault.phase : phaseFor(progressOf(event.view)),
         revision: vault.revision + 1,
@@ -193,8 +182,6 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
       };
 
     case "PAUSE":
-      // Pausing a settled folder is allowed: it stops work that a new file
-      // would otherwise start the moment it lands.
       if (vault.phase !== "ready" && !shouldIndex(vault)) return vault;
       return {
         ...vault,
@@ -239,18 +226,18 @@ export function reduceVault(vault: VaultState, event: SessionEvent): VaultState 
     case "META_FAILED": {
       const relPath = event.type === "META_SAVED" ? event.entry.relPath : event.relPath;
       const pending = vault.saving[relPath];
-      if (!vault.library || !pending) return vault;
-      // A later edit is still in flight and carries the whole meta; it decides.
+      const current = vault.library?.byPath[relPath];
+      if (!vault.library || !pending || !current) return vault;
       if (pending.count > 1) {
-        return { ...vault, saving: { ...vault.saving, [relPath]: { ...pending, count: pending.count - 1 } } };
+        const original = event.type === "META_SAVED" ? event.entry : pending.original;
+        return { ...vault, saving: { ...vault.saving, [relPath]: { count: pending.count - 1, original } } };
       }
       const { [relPath]: _, ...saving } = vault.saving;
-      const settled = event.type === "META_SAVED" ? event.entry : pending.original;
+      const settled = event.type === "META_SAVED" ? event.entry : { ...current, ...metaOf(pending.original) };
       return { ...vault, saving, library: { ...vault.library, byPath: { ...vault.library.byPath, [relPath]: settled } } };
     }
 
     case "RESULTS":
-      // Search answers carry the freshest entries (thumbnails, colors).
       if (!vault.library || event.response.entries.length === 0) return vault;
       return {
         ...vault,

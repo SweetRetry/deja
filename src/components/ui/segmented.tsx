@@ -2,12 +2,8 @@ import { useId } from "react"
 import { motion } from "motion/react"
 import { cn } from "@/lib/utils"
 
-/** With an icon the label becomes the accessible name and the tooltip. */
 type Option<T> = { label: string; value: T; hint?: string; icon?: React.ReactNode }
 
-/** Mutually exclusive options that stay in place; looks like TabsList but
- *  switches a value instead of a panel. The pressed pill slides to the new
- *  option, so the eye follows the change. */
 function Segmented<T>({
   label,
   options,

@@ -1,15 +1,9 @@
-// Vector storage on sqlite-vec: one image vector per file. Text queries and
-// "find similar" both search this one table. The scan index stays JSON (small),
-// the vectors live in SQLite so a nearest-neighbour query is an index scan, not a walk over
-// every file in Rust.
 use rusqlite::{params, Connection};
 use std::path::Path;
 use std::sync::Once;
 
 pub const DIM: usize = crate::model::DIM;
 
-/// Vectors from another model, or another width, are not comparable with
-/// today's queries; a store built for a different space starts empty.
 fn space() -> String {
   format!("{}@{DIM}", crate::model::MODEL)
 }
@@ -18,7 +12,6 @@ static LOAD_EXTENSION: Once = Once::new();
 
 fn load_extension() {
   LOAD_EXTENSION.call_once(|| {
-    // Registers vec0 for every connection opened afterwards in this process.
     unsafe {
       rusqlite::ffi::sqlite3_auto_extension(Some(std::mem::transmute(
         sqlite_vec::sqlite3_vec_init as *const (),
@@ -101,8 +94,6 @@ impl Vectors {
       .is_ok()
   }
 
-  /// Every path that has a vector, in one query. Asking `has` once per file
-  /// cost a search over 10k files ~290 ms (examples/search_probe.rs); this ~2 ms.
   pub fn embedded(&self) -> std::collections::HashSet<String> {
     let Ok(mut statement) = self.conn.prepare("SELECT rel_path FROM entries WHERE id IN (SELECT rowid FROM image_vectors)")
     else {
@@ -155,7 +146,6 @@ impl Vectors {
     )
   }
 
-  /// Carries a file's vector to where it moved, so it is not embedded again.
   pub fn rename(&self, from: &str, to: &str) -> Result<(), String> {
     self
       .conn

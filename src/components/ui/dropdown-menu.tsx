@@ -2,10 +2,6 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import { CheckIcon } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 
-/** shadcn/ui's dropdown-menu on Base UI, with Retry's surface: `bg-popover`,
- *  a border, no shadow, and 32px rows. Take the names and props from the
- *  shadcn docs; only these classes are this project's. Parts the app does not
- *  use are left out: add one back from shadcn when a screen needs it. */
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }

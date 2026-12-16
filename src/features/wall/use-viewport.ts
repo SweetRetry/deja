@@ -1,10 +1,5 @@
 import { useCallback, useRef, useState } from "react";
 
-/**
- * The wall's scroll container: its size and scroll offset, throttled to one
- * update a frame. The container only exists while there are tiles, so the
- * returned ref callback wires it up whenever it mounts.
- */
 export function useViewport() {
   const viewport = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);

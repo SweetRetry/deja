@@ -34,7 +34,6 @@ test("previews and vectors fill one bar when semantic search is on", () => {
 });
 
 test("with semantic search off, previews alone fill the bar", () => {
-  // The backend counts every file as embedded when no vector is owed.
   const status = indexStatus({
     ...base,
     phase: "deriving",

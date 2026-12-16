@@ -1,10 +1,4 @@
-/* Retry — generated from tokens.json. Tailwind CSS v4 + shadcn/ui.
-   Load Inter with the opsz axis (next/font/google: Inter({ axes: ["opsz"] }),
-   or <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..600&display=swap">).
-   Dark is the default: put class="dark" on <html>. */
-
 @import "tailwindcss";
-/* animate-in, fade-in-0, zoom-in-95, slide-in-from-* on popovers, menus and tooltips. */
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -13,9 +7,6 @@
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 
-  /* Sizes and line heights are Tailwind's defaults; Inter's optical sizing
-     handles small text. Retry gives text-3xl and up tracking-tight (-0.025em)
-     and opens the line height of 5xl and 6xl for multi-line headlines. */
   --text-3xl--letter-spacing: -0.025em;
   --text-4xl--letter-spacing: -0.025em;
   --text-5xl--line-height: 1.083;
@@ -23,12 +14,9 @@
   --text-6xl--line-height: 1.05;
   --text-6xl--letter-spacing: -0.025em;
 
-  /* Retry's curve is both the default for every transition-* utility and the
-     ease-out utility; Tailwind's default duration (150ms) is kept. */
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Depth is tone, not shadow: every shadow utility renders nothing. */
   --shadow-2xs: 0 0 #0000;
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
@@ -37,7 +25,6 @@
   --shadow-xl: 0 0 #0000;
   --shadow-2xl: 0 0 #0000;
 
-  /* The one exception, the welcome table's prints: see design/welcome.md. */
   --shadow-print: 0 1px 1px oklch(0 0 0 / 0.35), 0 6px 16px oklch(0 0 0 / 0.28);
   --shadow-print-lifted: 0 1px 1px oklch(0 0 0 / 0.35), 0 28px 52px oklch(0 0 0 / 0.42);
 }
@@ -49,24 +36,24 @@
   --surface-1: oklch(0.965 0.003 286.3);
   --surface-2: oklch(0.941 0.004 286.3);
   --surface-3: oklch(0.911 0.005 286.3);
-  --card: oklch(0.965 0.003 286.3); /* = surface-1 */
-  --card-foreground: oklch(0.232 0.004 286.1); /* = foreground */
+  --card: oklch(0.965 0.003 286.3);
+  --card-foreground: oklch(0.232 0.004 286.1);
   --popover: oklch(1.000 0 0);
-  --popover-foreground: oklch(0.232 0.004 286.1); /* = foreground */
+  --popover-foreground: oklch(0.232 0.004 286.1);
   --primary: oklch(0.530 0.125 154.8);
   --primary-hover: oklch(0.466 0.108 155.2);
   --primary-foreground: oklch(1.000 0 0);
-  --secondary: oklch(0.941 0.004 286.3); /* = surface-2 */
-  --secondary-hover: oklch(0.911 0.005 286.3); /* = surface-3 */
-  --secondary-foreground: oklch(0.232 0.004 286.1); /* = foreground */
-  --muted: oklch(0.965 0.003 286.3); /* = surface-1 */
+  --secondary: oklch(0.941 0.004 286.3);
+  --secondary-hover: oklch(0.911 0.005 286.3);
+  --secondary-foreground: oklch(0.232 0.004 286.1);
+  --muted: oklch(0.965 0.003 286.3);
   --muted-foreground: oklch(0.512 0.008 286.1);
   --subtle-foreground: oklch(0.622 0.007 286.2);
-  --accent: oklch(0.941 0.004 286.3); /* = surface-2 */
-  --accent-foreground: oklch(0.232 0.004 286.1); /* = foreground */
+  --accent: oklch(0.941 0.004 286.3);
+  --accent-foreground: oklch(0.232 0.004 286.1);
   --destructive: oklch(0.546 0.181 28.3);
   --destructive-soft: oklch(0.546 0.181 28.3 / 0.09);
-  --success: oklch(0.530 0.125 154.8); /* = primary */
+  --success: oklch(0.530 0.125 154.8);
   --warning: oklch(0.541 0.116 68.5);
   --warning-soft: oklch(0.541 0.116 68.5 / 0.1);
   --border: oklch(0.917 0.004 286.3);
@@ -76,18 +63,17 @@
   --selection: oklch(0.530 0.125 154.8 / 0.2);
   --sidebar: oklch(0.965 0.003 286.3);
   --sidebar-foreground: oklch(0.512 0.008 286.1);
-  --sidebar-primary: oklch(0.530 0.125 154.8); /* = primary */
-  --sidebar-primary-foreground: oklch(1.000 0 0); /* = primary-foreground */
+  --sidebar-primary: oklch(0.530 0.125 154.8);
+  --sidebar-primary-foreground: oklch(1.000 0 0);
   --sidebar-accent: oklch(0.926 0.005 286.3);
-  --sidebar-accent-foreground: oklch(0.232 0.004 286.1); /* = foreground */
+  --sidebar-accent-foreground: oklch(0.232 0.004 286.1);
   --sidebar-border: oklch(0 0 0 / 0);
-  --sidebar-ring: oklch(0.530 0.125 154.8); /* = ring */
+  --sidebar-ring: oklch(0.530 0.125 154.8);
   --chart-1: oklch(0.530 0.125 154.8);
   --chart-2: oklch(0.557 0.172 259.7);
   --chart-3: oklch(0.619 0.127 77.0);
   --chart-4: oklch(0.559 0.192 301.5);
   --chart-5: oklch(0.648 0.007 286.2);
-  /* Photo paper and the caption written on it: the same in both themes. */
   --paper: oklch(0.950 0.008 85.0);
   --ink: oklch(0.380 0.010 60.0);
 }
@@ -98,27 +84,24 @@
   --surface-1: oklch(0.261 0.004 286.1);
   --surface-2: oklch(0.294 0.004 286.2);
   --surface-3: oklch(0.334 0.003 286.2);
-  --card: oklch(0.261 0.004 286.1); /* = surface-1 */
-  --card-foreground: oklch(0.971 0.003 286.4); /* = foreground */
+  --card: oklch(0.261 0.004 286.1);
+  --card-foreground: oklch(0.971 0.003 286.4);
   --popover: oklch(0.294 0.004 286.2);
-  --popover-foreground: oklch(0.971 0.003 286.4); /* = foreground */
+  --popover-foreground: oklch(0.971 0.003 286.4);
   --primary: oklch(0.712 0.164 154.1);
   --primary-hover: oklch(0.754 0.158 155.6);
   --primary-foreground: oklch(0.168 0.023 158.2);
-  --secondary: oklch(0.294 0.004 286.2); /* = surface-2 */
-  --secondary-hover: oklch(0.334 0.003 286.2); /* = surface-3 */
-  --secondary-foreground: oklch(0.971 0.003 286.4); /* = foreground */
-  --muted: oklch(0.261 0.004 286.1); /* = surface-1 */
+  --secondary: oklch(0.294 0.004 286.2);
+  --secondary-hover: oklch(0.334 0.003 286.2);
+  --secondary-foreground: oklch(0.971 0.003 286.4);
+  --muted: oklch(0.261 0.004 286.1);
   --muted-foreground: oklch(0.681 0.007 286.2);
   --subtle-foreground: oklch(0.540 0.008 286.1);
-  /* The hover tone, one step lighter than the surface it sits on: surface-3,
-     because in dark the popover is already surface-2. At surface-2 the menus
-     and popovers had no hover to see. */
   --accent: oklch(0.334 0.003 286.2);
-  --accent-foreground: oklch(0.971 0.003 286.4); /* = foreground */
+  --accent-foreground: oklch(0.971 0.003 286.4);
   --destructive: oklch(0.687 0.155 26.1);
   --destructive-soft: oklch(0.687 0.155 26.1 / 0.14);
-  --success: oklch(0.712 0.164 154.1); /* = primary */
+  --success: oklch(0.712 0.164 154.1);
   --warning: oklch(0.758 0.140 76.7);
   --warning-soft: oklch(0.758 0.140 76.7 / 0.14);
   --border: oklch(0.341 0.003 286.2);
@@ -128,18 +111,17 @@
   --selection: oklch(0.712 0.164 154.1 / 0.3);
   --sidebar: oklch(0.201 0.004 286.0);
   --sidebar-foreground: oklch(0.681 0.007 286.2);
-  --sidebar-primary: oklch(0.712 0.164 154.1); /* = primary */
-  --sidebar-primary-foreground: oklch(0.168 0.023 158.2); /* = primary-foreground */
+  --sidebar-primary: oklch(0.712 0.164 154.1);
+  --sidebar-primary-foreground: oklch(0.168 0.023 158.2);
   --sidebar-accent: oklch(0.286 0.004 286.2);
-  --sidebar-accent-foreground: oklch(0.971 0.003 286.4); /* = foreground */
+  --sidebar-accent-foreground: oklch(0.971 0.003 286.4);
   --sidebar-border: oklch(0 0 0 / 0);
-  --sidebar-ring: oklch(0.712 0.164 154.1); /* = ring */
+  --sidebar-ring: oklch(0.712 0.164 154.1);
   --chart-1: oklch(0.712 0.164 154.1);
   --chart-2: oklch(0.729 0.142 256.5);
   --chart-3: oklch(0.758 0.140 76.7);
   --chart-4: oklch(0.735 0.165 307.3);
   --chart-5: oklch(0.648 0.007 286.2);
-  /* Photo paper and the caption written on it: the same in both themes. */
   --paper: oklch(0.950 0.008 85.0);
   --ink: oklch(0.380 0.010 60.0);
 }

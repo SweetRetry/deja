@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils"
 
-/** A key the user can press, as a quiet outlined cap. */
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
   return (
     <kbd

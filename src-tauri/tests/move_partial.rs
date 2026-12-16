@@ -1,5 +1,3 @@
-// A move that fails part way, through `dispatch` the way the frontend calls it.
-// Its own test binary, so it owns the global engine.
 use deja_lib::{color, dispatch};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -33,7 +31,6 @@ fn a_move_that_fails_part_way_keeps_what_moved() {
 
   dispatch("open_vault", &json!({ "path": vault })).expect("open");
   dispatch("index_slice", &json!({ "batch": 100 })).expect("index");
-  // Gone from disk after the vault listed it, as when Finder deletes it first.
   std::fs::remove_file(vault.join("海报/深色海报.jpg")).unwrap();
 
   let reply = dispatch(

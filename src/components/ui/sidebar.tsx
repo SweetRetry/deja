@@ -25,7 +25,6 @@ function useSidebar() {
   return context
 }
 
-/** Always controlled: the caller owns `open` and sets `--sidebar-width` in `style`. */
 function SidebarProvider({
   open,
   onOpenChange,
@@ -38,7 +37,6 @@ function SidebarProvider({
 }) {
   const toggleSidebar = React.useCallback(() => onOpenChange(!open), [onOpenChange, open])
 
-  // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
@@ -54,7 +52,6 @@ function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [toggleSidebar])
 
-  // data-state="expanded" or "collapsed" lets Tailwind classes style the sidebar.
   const state = open ? "expanded" : "collapsed"
 
   const contextValue = React.useMemo<SidebarContextProps>(
@@ -82,7 +79,6 @@ function SidebarProvider({
   )
 }
 
-/** A left sidebar that slides off canvas when collapsed. */
 function Sidebar({
   className,
   children,
@@ -97,7 +93,6 @@ function Sidebar({
       data-collapsible={state === "collapsed" ? "offcanvas" : ""}
       data-slot="sidebar"
     >
-      {/* This is what handles the sidebar gap on desktop */}
       <div
         data-slot="sidebar-gap"
         className="relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 group-data-[collapsible=offcanvas]:w-0"
@@ -282,7 +277,7 @@ function SidebarMenuButton({
     props: mergeProps<"button">(
       {
         className: cn(
-          "peer/menu-button group/menu-button flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4.5 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+          "peer/menu-button group/menu-button flex h-9 w-full items-center gap-2.5 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:text-subtle-foreground aria-disabled:pointer-events-none aria-disabled:text-subtle-foreground data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4.5 [&_svg]:shrink-0 [&>span:last-child]:truncate",
           className
         ),
       },

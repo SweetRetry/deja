@@ -1,6 +1,3 @@
-// Integration test over a real folder: the same fixture vault the app shows.
-// Proves scanning, metadata round trips, and that a thumbnail lands on disk and
-// decodes, without needing the GUI.
 use serde_json::json;
 use deja_lib::{color, dispatch, meta, scan, thumb};
 use std::path::{Path, PathBuf};
@@ -57,12 +54,9 @@ fn scans_the_fixture_vault_and_ignores_noise() {
   let _ = std::fs::remove_dir_all(&vault);
 }
 
-// The one test that drives the global engine through `dispatch`, the way the
-// frontend does; semantic is off so no model process starts.
 #[test]
 fn scope_excludes_a_subtree_and_brings_it_back_without_recomputing() {
   let vault = temp_vault("scope");
-  // The fixture ships a chosen scope so e2e skips the picker; this is a first open.
   let _ = std::fs::remove_file(vault.join(".deja/scope.json"));
   let data = vault.with_extension("data");
   std::fs::create_dir_all(&data).expect("data dir");

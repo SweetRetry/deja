@@ -10,8 +10,6 @@
       rel="stylesheet"
     />
     <style>
-      /* Retry's dark tokens, unchanged: depth is lightness, emerald is scarce,
-         no gradient, no shadow, no glow. */
       :root {
         --background: oklch(0.227 0.004 286.1);
         --sidebar: oklch(0.201 0.004 286);
@@ -118,7 +116,6 @@
     <div id="stage">
       <div id="mark" class="wordmark">Déjà</div>
 
-      <!-- 1. the name -->
       <section id="s1" class="scene">
         <div id="s1-title" class="wordmark" style="position: absolute; left: 0; right: 0; top: 366px; text-align: center; font-size: 168px"></div>
         <div id="s1-rule" class="hair" style="left: 660px; top: 600px; width: 600px"></div>
@@ -126,7 +123,6 @@
         <div id="s1-note" style="position: absolute; left: 0; right: 0; top: 952px; text-align: center; font-size: 17px; color: var(--subtle)"></div>
       </section>
 
-      <!-- 2. the three columns -->
       <section id="s2" class="scene">
         <div id="s2-title" style="position: absolute; left: 0; right: 0; top: 44px; text-align: center; font-size: 34px; font-weight: 500; letter-spacing: -0.02em"></div>
         <div id="s2-card" class="card" style="left: 240px; top: 118px; width: 1440px; height: 900px">
@@ -139,7 +135,6 @@
         <div id="s2-cap-c" style="position: absolute; left: 1500px; width: 164px; top: 1056px; text-align: right; font-size: 17px; color: var(--muted)"></div>
       </section>
 
-      <!-- 3. search -->
       <section id="s3" class="scene">
         <div id="s3-card" class="card" style="left: 240px; top: 84px; width: 1440px; height: 790px">
           <img id="s3-img" src="../.shots/04-search.png" />
@@ -150,7 +145,6 @@
         <div id="s3-note" style="position: absolute; right: 96px; top: 996px; font-size: 16px; color: var(--subtle)"></div>
       </section>
 
-      <!-- 4. metadata -->
       <section id="s4" class="scene">
         <div id="s4-head" style="position: absolute; left: 132px; top: 262px; font-size: 56px; font-weight: 600; letter-spacing: -0.03em"></div>
         <div id="s4-body" style="position: absolute; left: 132px; top: 364px; width: 720px; font-size: 24px; line-height: 1.65; color: var(--muted)"></div>
@@ -160,7 +154,6 @@
         </div>
       </section>
 
-      <!-- 5. viewer -->
       <section id="s5" class="scene">
         <div id="s5-card" class="card" style="left: 210px; top: 76px; width: 1500px; height: 938px">
           <img id="s5-img" src="../.shots/05-viewer.png" />
@@ -168,7 +161,6 @@
         <div id="s5-cap" style="position: absolute; left: 0; right: 0; top: 1036px; text-align: center; font-size: 18px; color: var(--muted)"></div>
       </section>
 
-      <!-- 6. end card -->
       <section id="s6" class="scene">
         <div id="s6-title" class="wordmark" style="position: absolute; left: 0; right: 0; top: 384px; text-align: center; font-size: 120px"></div>
         <div id="s6-rule" class="hair" style="left: 810px; top: 546px; width: 300px"></div>
@@ -181,7 +173,6 @@
       const DURATION = 28;
       const $ = (id) => document.getElementById(id);
 
-      /** The brand curve, solved so motion does not depend on the compositor. */
       function bezier(x1, y1, x2, y2) {
         const at = (p, a, b) => 3 * a * (1 - p) * (1 - p) * p + 3 * b * (1 - p) * p * p + p * p * p;
         return (x) => {
@@ -200,7 +191,6 @@
       const out = bezier(0.2, 0, 0, 1);
       const inOut = bezier(0.5, 0, 0.2, 1);
 
-      /** 0 before `start`, 1 after `start + seconds`, eased between. */
       const span = (t, start, seconds, ease = out) => ease(Math.min(1, Math.max(0, (t - start) / seconds)));
       const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
@@ -209,7 +199,6 @@
         element.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
       }
 
-      /** Types one character at a time so a query reads as it is spoken. */
       function type(element, text, t, start, perChar, caret) {
         const count = Math.min(text.length, Math.max(0, Math.floor((t - start) / perChar) + 1));
         element.textContent = t < start ? "" : text.slice(0, count);
@@ -224,7 +213,6 @@
       }
 
       function render(t) {
-        // 1. the name
         const enter1 = span(t, 0.1, 0.7);
         const leave = span(t, 3.45, 0.18);
         show($("s1"), enter1 * (1 - leave), 0, -30 * leave);
@@ -237,7 +225,6 @@
         $("s1-note").textContent = "本地运行 · 元数据存成 Markdown";
         show($("s1-note"), span(t, 1.7, 0.6));
 
-        // 2. the three columns
         const in2 = span(t, 3.24, 0.3);
         const out2 = span(t, 9.9, 0.18);
         show($("s2"), in2 * (1 - out2), 0, 30 * (1 - in2) - 40 * out2);
@@ -263,13 +250,11 @@
           $(id).style.opacity = String(span(t, 4.5, 0.3) * (1 - span(t, 9.3, 0.4)));
         }
 
-        // 3. search
         const in3 = span(t, 9.74, 0.3);
         const out3 = span(t, 16.3, 0.18);
         show($("s3"), in3 * (1 - out3), 0, 24 * (1 - in3) - 30 * out3);
         const card3 = span(t, 9.85, 0.9);
         show($("s3-card"), card3, 0, 0, 1.02 - 0.02 * card3);
-        // Zoomed to the search field and the first row of results.
         const z = 1 + 0.06 * span(t, 11.2, 3.6, inOut);
         $("s3-img").style.transform = `scale(${z})`;
         $("s3-img").style.transformOrigin = "50% 0%";
@@ -280,7 +265,6 @@
         $("s3-note").textContent = "本机模型 · 不上传";
         show($("s3-note"), span(t, 12.6, 0.6));
 
-        // 4. metadata
         const in4 = span(t, 16.14, 0.3);
         const out4 = span(t, 21.42, 0.18);
         show($("s4"), in4 * (1 - out4), 0, 26 * (1 - in4) - 30 * out4);
@@ -292,15 +276,12 @@
         show($("s4-path"), span(t, 17.8, 0.5), 0, 10 * (1 - span(t, 17.8, 0.6)));
         const card4 = span(t, 16.5, 0.9);
         show($("s4-card"), card4, 0, 24 * (1 - card4), 1 + 0.03 * span(t, 17.4, 3));
-        // The inspector is the last 600 of the wall shot's 2880 pixels; the card
-        // shows its lower half, where tags, rating and the note live.
         const scale4 = 1.2;
         $("s4-img").style.width = `${2880 * scale4}px`;
         $("s4-img").style.height = `${1800 * scale4}px`;
         $("s4-img").style.left = `${-2280 * scale4}px`;
         $("s4-img").style.top = `${-1010 * scale4}px`;
 
-        // 5. viewer
         const in5 = span(t, 21.14, 0.3);
         const out5 = span(t, 24.72, 0.18);
         show($("s5"), in5 * (1 - out5), 0, 26 * (1 - in5) - 30 * out5);
@@ -309,7 +290,6 @@
         $("s5-cap").textContent = "双击一张，整屏看；方向键翻图";
         show($("s5-cap"), span(t, 21.9, 0.6), 0, 8 * (1 - span(t, 21.9, 0.7)));
 
-        // 6. end card
         const in6 = span(t, 24.54, 0.3);
         show($("s6"), in6, 0, 24 * (1 - in6));
         $("s6-title").textContent = "Déjà";
@@ -321,7 +301,6 @@
         $("s6-meta").textContent = "macOS · 本地运行 · 没有账号";
         show($("s6-meta"), span(t, 26.2, 0.7));
 
-        // The small mark keeps the scenes on one sheet.
         show($("mark"), span(t, 3.4, 0.6) * (1 - span(t, 24.4, 0.5)));
       }
 

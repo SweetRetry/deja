@@ -1,18 +1,10 @@
-// Draws the Déjà mark, one image tile under an acute accent, and renders the
-// app icon set from it.
-//
-//   pnpm icons
-//
-// The tile is neutral because it stands for any image; the accent is the one
-// emerald moment, the mark of having seen it before.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ICONS = "src-tauri/icons";
-const color = { base: "#1c1c1e", tile: "#48484a", accent: "#30bf71" }; // dark background, surface, primary
+const color = { base: "#1c1c1e", tile: "#48484a", accent: "#30bf71" };
 
-/** The mark centered at (512, 512) on a 1024 canvas. */
 function mark({ gap, head, tail }) {
   const tile = { w: 480, h: 320, r: 56 };
   const len = 190;
@@ -21,7 +13,6 @@ function mark({ gap, head, tail }) {
   const top = 512 - (rise + gap + tile.h) / 2;
   const foot = { x: 552 - (len / 2) * Math.cos(angle), y: top + rise };
   const crown = { x: foot.x + len * Math.cos(angle), y: top };
-  // Both ends are cut level, the way a typeset accent sits.
   const points = [
     [foot.x - tail / 2, foot.y],
     [foot.x + tail / 2, foot.y],
@@ -42,10 +33,8 @@ function svg({ tile, points }, fill) {
 `;
 }
 
-// The app icon sits on macOS's 824pt plate inside the 1024 canvas.
 writeFileSync("design/icon.svg", svg(mark({ gap: 44, head: 84, tail: 62 }), color));
 
 execFileSync("npx", ["tauri", "icon", "design/icon.svg"], { stdio: "inherit" });
-// The bundle targets macOS only; tauri icon also writes mobile sets.
 rmSync(join(ICONS, "android"), { recursive: true, force: true });
 rmSync(join(ICONS, "ios"), { recursive: true, force: true });

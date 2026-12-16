@@ -12,10 +12,8 @@ import { cn } from "@/lib/utils";
 import { folderCards, type FolderCard } from "./folder-cards";
 import { columnsFor, GAP } from "./layout";
 
-/** A card never gets narrower than this; at the small tile size it spans two columns. */
 const CARD_MIN = 160;
 
-/** Where each picture sits in the folder: left, right and top as a share of the card. */
 const SHEETS: Record<number, [number, number, number][]> = {
   1: [[14, 14, 12]],
   2: [
@@ -24,7 +22,6 @@ const SHEETS: Record<number, [number, number, number][]> = {
   ],
 };
 
-/** The cards for the page's subfolders; none off a folder page. */
 export function useFolderCards(): FolderCard[] {
   const page = useSession((s) => folderPage(s.browse));
   const library = useSession(useShallow((s) => ({ folders: s.vault.library?.folders, counts: s.vault.library?.counts, byPath: s.vault.library?.byPath })));
@@ -36,8 +33,6 @@ export function useFolderCards(): FolderCard[] {
   }, [page, library, showEmpty]);
 }
 
-/** The subfolders of a folder page, above its own files. The cards keep the
- *  wall's columns, so they line up with the tiles under them. */
 export function FolderShelf({ cards, width, cell, files }: { cards: FolderCard[]; width: number; cell: number; files: number }) {
   const root = useSession((s) => s.browse.filter.folder === "");
   if (cards.length === 0) return null;
@@ -57,8 +52,6 @@ export function FolderShelf({ cards, width, cell, files }: { cards: FolderCard[]
   );
 }
 
-/** A folder seen from the front: a back panel with its tab, up to two pictures
- *  slipped in, and the front panel with the name. Pointing lifts the pictures. */
 function Folder({ card }: { card: FolderCard }) {
   const { over, dropProps } = useFolderDrop(card.rel);
   const sheets = SHEETS[card.covers.length] ?? [];

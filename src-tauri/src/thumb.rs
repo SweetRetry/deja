@@ -7,7 +7,6 @@ fn thumb_name(rel_path: &str) -> String {
   format!("{:016x}.png", color::fnv64(rel_path.as_bytes()))
 }
 
-/// Where a file's thumbnail lives in the cache.
 pub fn path_for(cache_dir: &Path, rel_path: &str) -> PathBuf {
   cache_dir.join("thumbs").join(thumb_name(rel_path))
 }
@@ -30,7 +29,6 @@ fn build_thumb(cache_dir: &Path, file: &RawFile, resize: bool) -> Option<PathBuf
         .chain([out]),
     )
     .is_some(),
-    // `sips -Z` also scales small files up; a thumbnail should never grow.
     _ if resize => {
       files::run("sips", [OsStr::new("-Z"), "512".as_ref(), "-s".as_ref(), "format".as_ref(), "png".as_ref(), src, "--out".as_ref(), out])
         .is_some()
@@ -42,7 +40,6 @@ fn build_thumb(cache_dir: &Path, file: &RawFile, resize: bool) -> Option<PathBuf
 
 fn analysis_sample(cache_dir: &Path, file: &RawFile, thumb: &Path) -> Option<Vec<color::Rgb>> {
   let temp = cache_dir.join("thumbs").join(format!("{}.32.png", thumb_name(&file.rel_path)));
-  // The thumbnail is already small, so the original is decoded once, not twice.
   let produced = files::run(
     "sips",
     [OsStr::new("-Z"), "32".as_ref(), "-s".as_ref(), "format".as_ref(), "png".as_ref(), thumb.as_os_str(), "--out".as_ref(), temp.as_os_str()],
@@ -55,7 +52,6 @@ fn analysis_sample(cache_dir: &Path, file: &RawFile, thumb: &Path) -> Option<Vec
   sample
 }
 
-/// Everything the viewer and the grid need, derived once and cached.
 pub fn build(cache_dir: &Path, file: &RawFile) -> Computed {
   let (width, height) = match file.kind {
     Kind::Video => files::ffprobe_size(&file.abs),

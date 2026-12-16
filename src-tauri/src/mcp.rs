@@ -1,13 +1,3 @@
-// A Model Context Protocol server over Streamable HTTP, so an agent on this
-// machine (Claude Code, Cursor, anything that speaks MCP) can search the open
-// vault, look at a file, and tag it. It lives inside the app rather than in a
-// separate process so it shares the one engine: a second process would race
-// the app on the cache and the vector store.
-//
-// Only POST with a JSON reply is offered; there is nothing for the server to
-// push, so no SSE stream and no session. It listens on loopback alone and
-// refuses a Host or Origin that is not loopback, which keeps a web page from
-// reaching it through DNS rebinding.
 use crate::{http, search, Entry, Meta};
 use base64::Engine as _;
 use serde_json::{json, Value};
@@ -32,8 +22,6 @@ pub fn running() -> bool {
   RUNNING.load(Ordering::SeqCst)
 }
 
-/// Listens for as long as the app runs: adding the server to an agent is the
-/// consent. Fails only when the port is taken.
 pub fn start() -> Result<(), String> {
   let listener = TcpListener::bind(("127.0.0.1", port())).map_err(|e| format!("port {} is taken: {e}", port()))?;
   RUNNING.store(true, Ordering::SeqCst);
@@ -50,7 +38,6 @@ pub fn loopback(host: &str) -> bool {
   matches!(name, "127.0.0.1" | "localhost" | "[::1]")
 }
 
-/// One HTTP exchange. Shared by `/mcp` and `/clip/*`, and also called by the e2e backend.
 pub fn serve(stream: &TcpStream) {
   let Some(request) = http::read(stream) else { return };
   let path = request.path.split('?').next().unwrap_or("");
@@ -81,7 +68,6 @@ pub fn serve(stream: &TcpStream) {
   }
 }
 
-/// The JSON-RPC layer: a reply for a request, nothing for a notification.
 pub fn answer(message: &Value) -> Option<Value> {
   let error = |id: &Value, code: i64, text: &str| json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": text } });
   if message.is_array() {
@@ -218,7 +204,6 @@ fn call(name: &str, args: &Value) -> Result<Reply, String> {
   })
 }
 
-/// What every tool says about a file. `path` is what the other tools take back.
 fn item(root: &std::path::Path, entry: &Entry) -> Value {
   json!({
     "path": entry.rel_path,
@@ -232,7 +217,6 @@ fn item(root: &std::path::Path, entry: &Entry) -> Value {
   })
 }
 
-/// A relative path as given, or an absolute one inside the vault made relative.
 fn relative(args: &Value) -> Result<String, String> {
   let raw = args.get("path").and_then(Value::as_str).ok_or("path is required")?;
   let root = crate::vault_root()?;
@@ -279,7 +263,6 @@ fn search_assets(args: &Value) -> Result<Value, String> {
         .filter_map(|rel| crate::entry_view(engine, rel))
         .map(|entry| {
           let mut row = item(&engine.root, &entry);
-          // The percentage the app shows too; absent for keyword-only matches.
           if let Some(matched) = found["scores"][&entry.rel_path]["match"].as_f64() {
             row["match"] = json!(matched);
           }
@@ -332,8 +315,6 @@ fn strings(args: &Value, name: &str) -> Result<Option<Vec<String>>, String> {
   args.get(name).map(|value| serde_json::from_value(value.clone()).map_err(|_| format!("{name} must be a list of strings"))).transpose()
 }
 
-/// The new tags: a replacement list if given, then additions, then removals,
-/// trimmed and without repeats, in the order first seen.
 pub fn retag(current: &[String], replace: Option<Vec<String>>, add: Vec<String>, remove: &[String]) -> Vec<String> {
   let mut next: Vec<String> = Vec::new();
   for tag in replace.unwrap_or_else(|| current.to_vec()).into_iter().chain(add) {
@@ -359,7 +340,6 @@ fn update_asset(args: &Value) -> Result<Value, String> {
     source: current.meta.source.clone(),
   };
   crate::dispatch("save_meta", &json!({ "relPath": rel, "meta": meta }))?;
-  // The folder watcher skips .deja, so the window is told directly.
   crate::DIRTY.store(true, Ordering::SeqCst);
   crate::with_engine(|engine| Ok(item(&engine.root, &crate::entry_view(engine, &rel).ok_or("the file is gone")?)))
 }

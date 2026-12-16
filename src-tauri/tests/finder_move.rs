@@ -1,6 +1,3 @@
-// A file moved in Finder, seen by a scan and then by a relaunch, through
-// `dispatch` the way the frontend calls it. Its own test binary, so it owns
-// the global engine.
 use deja_lib::{dispatch, Meta};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -40,7 +37,6 @@ fn a_file_moved_in_finder_is_still_indexed_after_a_relaunch() {
   std::fs::rename(vault.join("摄影/人像/黄昏逆光-01.jpg"), vault.join("摄影/待整理/黄昏.jpg")).unwrap();
   dispatch("refresh", &json!({})).expect("refresh");
 
-  // The app quits and starts again: only what was saved to disk is left.
   let relaunched = dispatch("open_vault", &json!({ "path": vault })).expect("reopen");
   assert_eq!(entry(&relaunched, "摄影/待整理/黄昏.jpg")["indexed"], json!(true), "nothing is derived again");
 

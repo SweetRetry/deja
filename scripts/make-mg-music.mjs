@@ -1,10 +1,3 @@
-// Synthesizes the score for promo/mg.html into a WAV, so the music is as
-// reproducible as the picture and owes nobody a license.
-//
-//   node scripts/make-mg-music.mjs   # writes .cache/mg-music.wav
-//
-// Every hit sits on a cue from the film's timeline; the CUES table below is
-// copied from the times in promo/mg.html and must move with them.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -29,11 +22,9 @@ const CUES = {
   flips: [20.4, 25.1],
   frontmatter: [21.2, 21.34, 21.48, 21.62, 21.76, 21.9, 22.04],
   moveKeys: [23.95, 24.07],
-  accent: 27.66, // where the snap ease lands the drop that starts at 27.45
+  accent: 27.66,
   wordmark: 29.0,
 };
-
-// ---------- buffers ----------
 
 const dry = [new Float32Array(N), new Float32Array(N)];
 const wet = [new Float32Array(N), new Float32Array(N)];
@@ -46,7 +37,6 @@ const random = () => {
 const noise = () => random() * 2 - 1;
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 
-/** Adds `fn(t)` (seconds since `at`) for `seconds`, panned, with a reverb send. */
 function voice(at, seconds, fn, { gain = 1, pan = 0, send = 0 } = {}) {
   const start = Math.max(0, Math.round(at * SR));
   const end = Math.min(N, Math.round((at + seconds) * SR));
@@ -63,7 +53,6 @@ function voice(at, seconds, fn, { gain = 1, pan = 0, send = 0 } = {}) {
   }
 }
 
-/** Chamberlin state-variable filter; returns a stepping function. */
 function svf(q = 0.7) {
   let low = 0;
   let band = 0;
@@ -76,8 +65,6 @@ function svf(q = 0.7) {
   };
 }
 const saw = (phase) => 2 * (phase - Math.floor(phase + 0.5));
-
-// ---------- instruments ----------
 
 function kick(at, gain = 1) {
   let phase = 0;
@@ -125,7 +112,6 @@ function pad(at, notes, seconds, { gain = 1, attack = 0.4, release = 0.8, bright
   });
 }
 
-/** Karplus-Strong: a plucked string. */
 function pluck(at, midi, gain = 1, pan = 0) {
   const period = Math.round(SR / hz(midi));
   const ring = Float32Array.from({ length: period }, noise);
@@ -148,13 +134,11 @@ function bell(at, midi, gain = 1, pan = 0) {
   { gain: 0.16 * gain, pan, send: 0.5 });
 }
 
-/** A key or a tick: a short bright click. */
 function tick(at, gain = 1, pitch = 3500) {
   const filter = svf(0.3);
   voice(at, 0.03, (t) => filter(noise(), pitch).band * Math.exp(-t * 220), { gain: 0.35 * gain, pan: (random() - 0.5) * 0.4, send: 0.08 });
 }
 
-/** Filtered noise sweeping up into `at + seconds`, cut dead at the end. */
 function riser(at, seconds, gain = 1) {
   const filter = svf(0.25);
   voice(at, seconds, (t) => {
@@ -163,7 +147,6 @@ function riser(at, seconds, gain = 1) {
   }, { gain: 0.5 * gain, send: 0.2 });
 }
 
-/** Air past the ear, centered on `at`. */
 function whoosh(at, seconds = 0.5, gain = 1) {
   const filter = svf(0.35);
   voice(at - seconds / 2, seconds, (t) => {
@@ -183,17 +166,14 @@ function impact(at, gain = 1) {
   hat(at, 1.4 * gain, true);
 }
 
-// ---------- the score ----------
-
 const CHORDS = [
-  { pad: [50, 53, 57, 62], root: 38 }, // Dm
-  { pad: [50, 53, 58, 62], root: 34 }, // Bb
-  { pad: [48, 53, 57, 60], root: 41 }, // F
-  { pad: [48, 52, 55, 60], root: 36 }, // C
+  { pad: [50, 53, 57, 62], root: 38 },
+  { pad: [50, 53, 58, 62], root: 34 },
+  { pad: [48, 53, 57, 60], root: 41 },
+  { pad: [48, 52, 55, 60], root: 36 },
 ];
 const BEAT = 0.5;
 
-/** Four-on-the-floor from `from` to `to`, a chord a bar. */
 function groove(from, to, { kicks = true, half = false, claps = true, energy = 1 } = {}) {
   for (let beat = 0; from + beat * BEAT < to - 0.01; beat += 1) {
     const at = from + beat * BEAT;
@@ -209,7 +189,6 @@ function groove(from, to, { kicks = true, half = false, claps = true, energy = 1
   }
 }
 
-// 1. Flashes: a hit per cut, the pitch climbing with the pace.
 riser(0, CUES.cutToText, 0.8);
 CUES.flashes.forEach((at, i) => {
   kick(at, 0.35 + i * 0.04);
@@ -221,7 +200,6 @@ bell(CUES.hashSettled, 81, 0.9);
 pad(CUES.cutToText, [38, 50, 57], CUES.wipes[0] - CUES.cutToText, { gain: 0.9, attack: 1.2, bright: 700 });
 riser(3.4, CUES.wipes[0] - 3.4, 1);
 
-// 2. The vault: the groove arrives with the wall.
 whoosh(CUES.wipes[0] - 0.1, 0.45);
 impact(CUES.wipes[0], 0.8);
 groove(CUES.wipes[0], 10.55);
@@ -229,7 +207,6 @@ CUES.treeLines.forEach((at) => tick(at, 0.5, 3000));
 CUES.pops.forEach((at, i) => pluck(at, [74, 77, 81][i], 1.2, [-0.3, 0, 0.3][i]));
 riser(9.6, CUES.wipes[1] - 9.6, 0.7);
 
-// 3. The model: a breath for the name, keys for the queries, the groove back on the car.
 whoosh(CUES.wipes[1] - 0.1, 0.45);
 impact(CUES.wipes[1], 0.9);
 pad(CUES.wipes[1], [50, 57, 62, 65], 13.4 - CUES.wipes[1], { gain: 1.2, attack: 0.6, bright: 2200 });
@@ -244,7 +221,6 @@ bell(CUES.found, 86, 1.1);
 bell(CUES.found + 0.12, 81, 0.6, 0.4);
 whoosh(CUES.row + 0.3, 0.7, 0.7);
 
-// 4. The Markdown: half-time, quieter, the paper turning over.
 groove(19.4, 25.9, { half: true, claps: false, energy: 0.65 });
 CUES.flips.forEach((at) => whoosh(at + 0.45, 0.9, 0.8));
 CUES.frontmatter.forEach((at) => tick(at, 0.45, 2800));
@@ -252,7 +228,6 @@ for (let t = 23.5; t < 23.95; t += 0.05) tick(t, 0.3, 1800);
 CUES.moveKeys.forEach((at) => tick(at, 0.9));
 bell(CUES.moveKeys[1] + 0.12, 79, 0.6);
 
-// 5. The icon: everything pulled in, the accent lands, the chord resolves.
 riser(25.9, CUES.accent - 25.9, 1.2);
 whoosh(26.6, 1.2, 0.8);
 impact(CUES.accent, 1.2);
@@ -261,9 +236,6 @@ bass(CUES.accent, 29, 3.5, 1.2);
 [65, 69, 72, 77].forEach((midi, i) => pluck(CUES.wordmark + i * 0.09, midi, 0.8, i * 0.2 - 0.3));
 bell(CUES.wordmark + 0.4, 84, 0.7);
 
-// ---------- reverb, master, file ----------
-
-/** Schroeder: four combs into two allpasses, a different spread per side. */
 function reverb(input, spread) {
   const out = new Float32Array(N);
   for (const [ms, feedback] of [[29.7, 0.82], [37.1, 0.8], [41.1, 0.78], [43.7, 0.76]]) {
@@ -303,7 +275,7 @@ for (let c = 0; c < 2; c += 1) {
     peak = Math.max(peak, Math.abs(mix[c][i]));
   }
 }
-const scale = 0.89 / peak; // -1 dBFS
+const scale = 0.89 / peak;
 
 const data = Buffer.alloc(N * 4);
 for (let i = 0; i < N; i += 1) {

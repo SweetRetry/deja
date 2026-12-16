@@ -27,18 +27,9 @@ type Place = { x: number; y: number; rotate: number };
 type Target = Place & { scale: number; framed: boolean };
 type Tilt = { x: MotionValue<number>; y: MotionValue<number> };
 
-// Critically damped (damping = 2√stiffness): no overshoot, Retry's `bounce: 0`.
-// Defined by physics rather than a duration, so a print retargeted mid-flight
-// (the table narrows while the sidebar slides in) carries its speed on.
 const SPRING = { type: "spring", stiffness: 170, damping: 26 } as const;
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
 
-/**
- * No folder is open. A folder opened from the table keeps it up until the
- * folder has loaded, so a failed open never flickers it away and back; an open
- * the table never showed for (the last folder, reopened at launch) does not
- * bring it up.
- */
 export function useWelcome() {
   const loaded = useSession((s) => s.vault.library !== null);
   const opening = useSession((s) => s.vault.phase === "opening");
@@ -48,18 +39,10 @@ export function useWelcome() {
   return welcome;
 }
 
-/** Fills the center while no folder is open. Leaves by laying out a wall
- *  skeleton of its own, docking the prints into it, then clearing to the real
- *  wall. */
 export function Onboarding({ welcome }: { welcome: boolean }) {
   return <AnimatePresence>{welcome ? <Table key="table" /> : null}</AnimatePresence>;
 }
 
-/**
- * A loose stack of prints on a table. They can be picked up and thrown; one
- * picked up or hovered types out what Déjà would write down about it. Thrown
- * prints stay where they land, and a double-click on the table gathers them.
- */
 function Table() {
   const [present, safeToRemove] = usePresence();
   const error = useSession((s) => s.vault.error);
@@ -72,7 +55,6 @@ function Table() {
   const [order, setOrder] = useState(() => PRINTS.map((_, index) => index));
   const [fanned, setFanned] = useState(false);
   const leaving = !present;
-  // Staggers count from when their phase began, so a re-render never restarts them.
   const [dealtAt] = useState(() => performance.now());
   const [leftAt, setLeftAt] = useState<number | null>(null);
   const after = (start: number | null, seconds: number) =>
@@ -90,7 +72,6 @@ function Table() {
     return () => observer.disconnect();
   }, []);
 
-  // The slots follow the table's live width, so they track the sidebar sliding in.
   useEffect(() => {
     if (present) return;
     pointer.x.set(0);
@@ -143,7 +124,6 @@ function Table() {
         setThrown({});
       }}
     >
-      {/* A wave of empty squares spreads out from where the stack was. */}
       {center
         ? slots.map((slot, index) => (
             <motion.div
@@ -157,8 +137,6 @@ function Table() {
           ))
         : null}
 
-      {/* Hidden while opening: the sidebar's own settings mount with the path, and
-          two would answer ⌘, at once. */}
       {present && !opening ? (
         <div
           data-tauri-drag-region
@@ -265,7 +243,6 @@ type PrintProps = {
   print: Print;
   target: Target;
   z: number;
-  /** How far the print drifts with the pointer: the top of the stack moves most. */
   depth: number;
   tilt: Tilt;
   table: Size;
@@ -291,7 +268,6 @@ function PrintCard({ print, target, z, depth, tilt, table, grabbable, delay, onG
   const [reading, setReading] = useState(false);
   const [typed, setTyped] = useState(0);
   const velocity = useRef(0);
-  // The print swings against the pull while carried; the pile tilts toward the pointer.
   const swing = useSpring(0, { stiffness: 300, damping: 30 });
   const driftX = useTransform(tilt.x, (value) => value * -26 * depth);
   const driftY = useTransform(tilt.y, (value) => value * -18 * depth);
@@ -315,9 +291,6 @@ function PrintCard({ print, target, z, depth, tilt, table, grabbable, delay, onG
       animate={{ x: left, y: top, rotate: target.rotate, scale: target.scale, opacity: 1 }}
       transition={{ default: { ...SPRING, delay }, opacity: { duration: 0.3, delay } }}
       drag={grabbable}
-      // Numbers, not a ref: Motion rescales ref-bound elements on every layout
-      // change and stops their animation, freezing prints mid-flight. The left
-      // third is the copy's, so the button is never covered.
       dragConstraints={{
         left: table.width / 3,
         right: table.width - outer.width,

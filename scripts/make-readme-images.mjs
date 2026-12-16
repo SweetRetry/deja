@@ -1,5 +1,3 @@
-// Cuts the README pictures from the shots the app took: same frames, smaller
-// files, and nothing else. `npm run shots` writes .shots/*.png first.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -7,7 +5,6 @@ import { resolve } from "node:path";
 const WIDTH = Number(process.env.README_SHOT_WIDTH ?? 1600);
 const OUT = "docs/screenshots";
 
-/** The shots the README uses, in reading order. */
 const SHOTS = [
   "02-wall",
   "04-search",

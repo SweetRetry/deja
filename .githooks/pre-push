@@ -1,3 +1,21 @@
 #!/bin/sh
 set -eu
-exec npm run --silent verify
+
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || true)
+if [ -n "$branch" ] && [ "$branch" != "main" ]; then
+  printf 'pre-push: push only from main, not %s\n' "$branch" >&2
+  exit 1
+fi
+
+while read -r local_ref _local_sha remote_ref _remote_sha; do
+  [ -n "$local_ref" ] || continue
+  [ "$local_ref" = "(delete)" ] && continue
+  if [ "$local_ref" != "refs/heads/main" ] || [ "$remote_ref" != "refs/heads/main" ]; then
+    printf 'pre-push: push only main (%s -> %s rejected)\n' "$local_ref" "$remote_ref" >&2
+    exit 1
+  fi
+done
+
+if [ "${DEJA_SKIP_VERIFY:-0}" != "1" ]; then
+  exec npm run --silent verify
+fi

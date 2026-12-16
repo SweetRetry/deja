@@ -4,16 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Déjà · motion</title>
-    <!-- Fonts come from node_modules, so a render never waits on the network. -->
     <link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/opsz.css" />
     <link rel="stylesheet" href="../node_modules/@fontsource/jetbrains-mono/400.css" />
-    <!-- Built by scripts/make-mg-assets.mjs from a real vault: pictures, their
-         sources, and gemini-embedding-2's scores and map. -->
     <script src=".vault/manifest.js"></script>
     <style>
-      /* One picture carries the film. It flashes by under a hash for a name,
-         the model finds it by what it shows, it turns over to its Markdown,
-         and it folds into the icon. */
       :root {
         --background: oklch(0.227 0.004 286.1);
         --surface-1: oklch(0.261 0.004 286.1);
@@ -72,7 +66,6 @@
         letter-spacing: -0.04em;
         line-height: 1.12;
       }
-      /* A line that rises out of its own slot. */
       .line {
         display: block;
         overflow: hidden;
@@ -88,7 +81,6 @@
         color: var(--primary);
       }
 
-      /* 1. flashes */
       #flash img {
         position: absolute;
         inset: 0;
@@ -107,7 +99,6 @@
         border-radius: 6px;
       }
 
-      /* 2. the vault wall, faded out where the words sit */
       #wall-view {
         position: absolute;
         inset: 0;
@@ -147,7 +138,6 @@
         color: var(--foreground);
       }
 
-      /* 3. the map */
       .thumb {
         position: absolute;
         overflow: hidden;
@@ -199,7 +189,6 @@
         stroke-width: 2;
       }
 
-      /* 4. the card */
       #hero-wrap {
         position: absolute;
         inset: 0;
@@ -253,8 +242,6 @@
         font-size: 28px;
       }
 
-      /* 5. the icon. Its own plate is #1c1c1e, this background; one step up
-         keeps the edge visible. */
       #icon-plate {
         background: var(--surface-2);
         border: 1px solid var(--border);
@@ -271,14 +258,12 @@
   </head>
   <body>
     <div id="stage">
-      <!-- 1. flashes, then the name -->
       <div id="flash" class="abs" style="inset: 0"></div>
       <div id="chip" class="layer mono"></div>
       <div id="a-top" class="abs head" style="left: 120px; top: 300px; font-size: 104px"><span class="line"><span>存下时，过目难忘。</span></span></div>
       <div id="a-hash" class="layer mono" style="left: 124px; top: 500px; font-size: 54px; color: var(--muted)"></div>
       <div id="a-bottom" class="abs head" style="left: 120px; top: 620px; font-size: 104px"><span class="line"><span>再找时，只剩<span class="em">这串字</span>。</span></span></div>
 
-      <!-- 2. the vault -->
       <div id="wall-view" class="layer"><div id="wall"></div></div>
       <div id="b-label" class="layer" style="left: 124px; top: 250px; font-size: 26px; font-weight: 500; color: var(--primary)">Obsidian 式 Vault</div>
       <div id="b-head" class="abs head" style="left: 120px; top: 300px; font-size: 104px">
@@ -292,7 +277,6 @@
         <span class="layer" style="position: relative">不锁定。</span>
       </div>
 
-      <!-- 3. the model -->
       <div id="c-title" class="abs head" style="left: 116px; top: 330px; font-size: 168px; letter-spacing: -0.05em; white-space: nowrap"></div>
       <div id="c-sub" class="abs" style="left: 124px; top: 560px; font-size: 38px; color: var(--muted)"><span class="line"><span>看得懂画面。就在你的 Mac 上。</span></span></div>
       <div id="thumbs" class="abs" style="inset: 0"></div>
@@ -306,7 +290,6 @@
       <div id="c-cap1" class="abs head" style="left: 120px; top: 880px; font-size: 80px"><span class="line"><span>忘了名字。</span></span></div>
       <div id="c-cap2" class="abs head" style="left: 120px; top: 880px; font-size: 80px"><span class="line"><span>记得<span class="em">样子</span>，就够了。</span></span></div>
 
-      <!-- 4. the Markdown -->
       <div id="d-label" class="layer" style="left: 124px; top: 300px; font-size: 26px; font-weight: 500; color: var(--primary)">纯 Markdown</div>
       <div id="d-head1" class="abs head" style="left: 120px; top: 350px; font-size: 92px">
         <span class="line"><span>标签与备注。</span></span>
@@ -319,7 +302,6 @@
       <div id="d-sub" class="layer" style="left: 124px; top: 600px; font-size: 32px; line-height: 1.6; color: var(--muted)">可编辑。可 diff。可进 Git。</div>
       <div id="d-path" class="layer mono" style="left: 1040px; top: 168px; font-size: 19px; color: var(--muted); white-space: pre"></div>
 
-      <!-- 5. the icon -->
       <div id="icon-plate" class="layer"></div>
       <div id="hero-wrap">
         <div id="hero">
@@ -347,8 +329,6 @@
       const SRC = (item) => `.vault/${item.file}`;
       const byName = (name) => ITEMS.find((item) => item.name === name);
 
-      // ---------- time ----------
-
       function bezier(x1, y1, x2, y2) {
         const at = (p, a, b) => 3 * a * (1 - p) * (1 - p) * p + 3 * b * (1 - p) * p * p + p * p * p;
         return (x) => {
@@ -366,7 +346,6 @@
       }
       const out = bezier(0.2, 0, 0, 1);
       const inOut = bezier(0.6, 0, 0.15, 1);
-      /** Fast start, long settle: the move that lands on a beat. */
       const snap = bezier(0.75, 0, 0.05, 1);
       const linear = (x) => x;
       const span = (t, start, seconds, ease = out) => ease(Math.min(1, Math.max(0, (t - start) / seconds)));
@@ -387,7 +366,6 @@
         const gone = span(t, end, 0.35);
         show(element, k * (1 - gone), 0, lift * (1 - k) - 12 * gone);
       }
-      /** Each line rises out of its slot at `start`, a beat apart, and leaves upward at `end`. */
       function rise(block, t, start, end, stagger = 0.12, exitStagger = 0.05) {
         block.querySelectorAll(".line > span").forEach((inner, i) => {
           const k = span(t, start + i * stagger, 0.7, snap);
@@ -406,14 +384,11 @@
         return text.slice(0, Math.min(text.length, Math.floor((t - start) / perChar) + 1));
       }
 
-      // ---------- the cast ----------
-
       const HERO = byName("4b292ce5f307f76af46e99cbd97702de.jpg");
       const CAR = byName("高清锐化赛车图.png");
       const [FLOWERS, RAIN] = [0, 1];
       const top5 = [...ITEMS].sort((a, b) => b.cosine[FLOWERS] - a.cosine[FLOWERS]).slice(0, 5);
 
-      // 1. Pictures whose names say nothing, cut faster and faster, landing on the hero.
       const FLASH = [
         "4fefb9d6a9150d9269e39e6f396990cb.jpg",
         "PnlgLF3wsQ-aj6_EVu23W_3nk7XXCb.png",
@@ -434,7 +409,6 @@
       for (const item of FLASH) $("flash").insertAdjacentHTML("beforeend", `<img src="${SRC(item)}" alt="" />`);
       const flashImages = [...$("flash").children];
 
-      // 2. The wall: seven columns of the vault, drifting against each other.
       const wallColumns = Array.from({ length: 7 }, (_, c) => {
         const picks = Array.from({ length: 8 }, (_, k) => ITEMS[(c * 5 + k * 3) % ITEMS.length]);
         const height = picks.reduce((sum, item) => sum + (300 * item.h) / item.w + 20, 0);
@@ -454,7 +428,6 @@
         `└── <span class="dir">.deja/meta/</span>  每张图一份 <span class="em">.md</span>`,
       ];
 
-      // 3. The map: where gemini-embedding-2 puts each picture, flattened to two axes.
       const MAP = { x: 300, y: 230, w: 1320, h: 600 };
       const THUMB_H = 96;
       const thumbs = ITEMS.map((item, i) => {
@@ -469,7 +442,6 @@
       const thumbOf = (item) => thumbs[ITEMS.indexOf(item)];
       const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
       const grow = (r, k) => ({ x: r.x - (r.w * (k - 1)) / 2, y: r.y - (r.h * (k - 1)) / 2, w: r.w * k, h: r.h * k });
-      // The query's dot sits among what it found; the lines are the real scores.
       const queryAt = top5.map((item) => center(thumbOf(item).home)).reduce((a, p) => ({ x: a.x + p.x / 5, y: a.y + p.y / 5 }), { x: 0, y: 0 });
 
       const ROW_H = 320;
@@ -497,7 +469,6 @@
       $("c-title").innerHTML = [...VAULT.model.split("/").pop()].map((ch) => `<span class="line" style="display:inline-block"><span>${ch}</span></span>`).join("");
       $("c-map").textContent = `${ITEMS.length} 张图，在模型眼中的位置`;
 
-      // 4. The card and its back.
       const CARD = { x: 1040, y: 210, w: 760, h: 660 };
       $("hero-img").src = SRC(HERO);
       const FRONTMATTER = [
@@ -510,8 +481,6 @@
         `<span class="body">红色调参考，下张海报用。</span>`,
       ];
       const MOVE_AT = 23.5;
-
-      // ---------- the timeline ----------
 
       function renderFlash(t) {
         const index = t >= CUT_TO_TEXT ? -1 : Math.max(0, flashStarts.findLastIndex((start) => t >= start));
@@ -527,7 +496,6 @@
         if (index >= 0) chip.textContent = FLASH[index].rel;
         chip.style.color = index === FLASH.length - 1 ? "#30bf71" : "#fff";
 
-        // The name, decoded out of noise one character at a time.
         const hash = HERO.name;
         const settle = (i) => CUT_TO_TEXT + 0.05 + (i / hash.length) * 0.75;
         const frame = Math.floor(t * 30);
@@ -563,7 +531,6 @@
 
       function thumbState(thumb, t) {
         const { item, home, i } = thumb;
-        // 5. Back from beyond the edge, into the card as it becomes the icon.
         if (t >= 25.9) {
           const angle = (i / ITEMS.length) * Math.PI * 2;
           const ring = { x: 960 + Math.cos(angle) * 1300 - 90, y: 540 + Math.sin(angle) * 900 - 60, w: 180, h: 120 };
@@ -571,17 +538,14 @@
           return { rect: mixRect(ring, { x: 950, y: 533, w: 20, h: 14 }, k), opacity: k > 0 && k < 1 ? 1 : 0 };
         }
 
-        // Fly in from the right edge, the right-hand pictures first.
         const enter = span(t, 12.3 + (1 - item.at[0]) * 0.7 + noise(i, 3) * 0.15, 0.9, snap);
         const from = { x: 1980 + noise(i, 4) * 400, y: home.y + (noise(i, 5) - 0.5) * 500, w: home.w * 1.6, h: home.h * 1.6 };
         let rect = mixRect(from, home, enter);
         let opacity = enter > 0 ? 1 : 0;
 
-        // 「雨夜的赛车」: one picture comes forward.
         if (item === CAR) rect = mixRect(rect, CAR_BIG, span(t, 14.6, 0.55, snap) * (1 - span(t, 15.75, 0.45, inOut)));
         else opacity *= 1 - 0.82 * span(t, 14.6, 0.3) * (1 - span(t, 15.75, 0.3));
 
-        // 「红色的花」: five light up, then line up by score.
         const rank = top5.indexOf(item);
         const lit = span(t, 16.75, 0.5, snap);
         if (rank >= 0) {
@@ -630,7 +594,6 @@
           carChip.style.opacity = String(carK);
         }
 
-        // A point, a pulse, five lines out to what it found.
         const lit = span(t, 16.75, 0.5, snap) * (1 - span(t, 17.7, 0.3));
         const pulse = span(t, 16.75, 0.9, out);
         for (const id of ["dot", "ring"]) {
@@ -668,7 +631,6 @@
         rise($("c-cap2"), t, 17.9, 19.3);
       }
 
-      /** The icon's center and scale as it moves into the lockup. */
       const lockupAt = (k) => ({ cx: mix(960, 700, k), k: mix(1, 0.72, k) });
       const iconBox = (cx, cy, size) => ({ x: cx - size / 2, y: cy - size / 2, s: size / 1024 });
       const innerOf = (box) => ({ x: box.x + 272 * box.s, y: box.y + 448.9 * box.s, w: 480 * box.s, h: 320 * box.s });
@@ -697,7 +659,6 @@
         $("hero-back").innerHTML = FRONTMATTER.slice(0, Math.min(FRONTMATTER.length, shown)).join("\n");
         $("hero-gray").style.opacity = String(span(t, 26.7, 0.6));
 
-        // The Markdown's path: the folder is erased and retyped, the name stays.
         const folder = HERO.folder;
         const erased = Math.min(folder.length, Math.floor(Math.max(0, t - MOVE_AT) / 0.05));
         const where = erased < folder.length ? folder.slice(0, folder.length - erased) : `<span class="em">${typed("精选", t, MOVE_AT + folder.length * 0.05, 0.12)}</span>`;
@@ -719,7 +680,6 @@
         plate.style.borderRadius = `${185 * box.s}px`;
         show(plate, appear, 0, 0, 0.8 + 0.2 * appear);
 
-        // The accent drops onto the picture the way it sits on the é.
         const accent = $("accent");
         place(accent, { x: box.x, y: box.y, w: 1024 * box.s, h: 1024 * box.s });
         show(accent, span(t, 27.45, 0.1), 0, -260 * box.s * (1 - span(t, 27.45, 0.45, snap)));
@@ -729,7 +689,6 @@
         show($("e-meta"), span(t, 30.0, 0.7));
       }
 
-      /** Flat emerald wipes that cover the two scene cuts. */
       function renderWipe(t) {
         const start = t < 7 ? 4.3 : 10.62;
         const cover = span(t, start, 0.24, inOut);
@@ -745,8 +704,6 @@
         renderIcon(t);
         renderWipe(t);
       }
-
-      // ---------- the two ways to play ----------
 
       let driven = false;
       window.__duration = DURATION;

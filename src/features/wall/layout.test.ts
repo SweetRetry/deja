@@ -1,4 +1,3 @@
-// node --test src/features/wall/layout.test.ts  (Node 24 strips the types)
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Entry } from "../../lib/types.ts";
@@ -28,7 +27,6 @@ function entry(relPath: string, width: number | null = 100, height: number | nul
 const boxes = (placed: ReturnType<typeof layout>["placed"]) =>
   placed.map(({ entry, x, y, width, height }) => [entry.relPath, x, y, width, height]);
 
-// 332px holds three 100px columns with two 16px gaps.
 const masonry = layout(
   [entry("a", 100, 200), entry("b"), entry("c", 200, 100), entry("d"), entry("e"), entry("f"), entry("g", null, null)],
   { width: 332, cell: 100, uniform: false, caption: 0 },

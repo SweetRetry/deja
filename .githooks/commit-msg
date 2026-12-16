@@ -1,16 +1,4 @@
 #!/bin/sh
-#
-# Rejects a commit message that is not Conventional Commits, or not English.
-#
-# Turned on by `git config core.hooksPath .githooks`, which the prepare script in
-# package.json sets on install. Check a message by hand, or check the hook
-# itself, with:
-#
-#   git config core.hooksPath .githooks
-#   sh .githooks/commit-msg.test.sh
-#
-# English is enforced as ASCII, so CJK, curly quotes, and typographic dashes fail
-# on the byte rather than on a guess about the words.
 
 set -eu
 LC_ALL=C
@@ -36,8 +24,6 @@ usage() {
   exit 1
 }
 
-# git strips comment lines and blank padding itself, unless commit.cleanup says
-# otherwise. Strip both here as well, so every check sees the same input.
 clean=$(mktemp)
 trap 'rm -f "$clean"' EXIT
 awk '
@@ -52,7 +38,6 @@ awk '
 
 header=$(sed -n '1p' "$clean")
 
-# git writes these itself, and it does not follow the convention.
 case "$header" in
   'Merge '* | 'Revert '* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
 esac

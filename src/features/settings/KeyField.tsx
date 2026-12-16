@@ -14,9 +14,6 @@ export function keyStatus(model: Model, checking: boolean): string | null {
   return MODEL_FAILURE_TEXT[model.health];
 }
 
-/** Paste, save, and hear back from Gemini at once. The stored key never comes
- *  back to the page; only its last four characters do. With a key stored and
- *  nothing typed, the button forgets it. */
 export function KeyField({
   className,
   autoFocus,

@@ -58,7 +58,6 @@ function renderFolders(folders, selected) {
   }
 }
 
-/** Executed in the page. Videos on screen come first. */
 function listPageVideos() {
   const videos = new Map();
   for (const el of document.querySelectorAll("video")) {
@@ -84,7 +83,6 @@ async function loadVideos() {
     const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: listPageVideos });
     videos = injection?.result ?? [];
   } catch {
-    // Chrome's own pages cannot be read.
   }
 
   videoList.textContent = "";
@@ -111,7 +109,6 @@ async function loadVideos() {
     save.addEventListener("click", async () => {
       save.disabled = true;
       await chrome.runtime.sendMessage({ type: "SAVE_VIDEO", tabId: tab.id, srcUrl: video.srcUrl });
-      // The page's own toast reports the result.
       window.close();
     });
 

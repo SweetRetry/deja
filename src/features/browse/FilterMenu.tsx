@@ -30,8 +30,6 @@ const SORTS: { label: string; value: Sort }[] = [
   { label: "评分", value: "rating" },
 ];
 
-// A query is ranked by relevance and the static sort no longer applies, so the
-// same slot switches what relevance means.
 const RANKINGS: { label: string; value: Ranking; hint: string }[] = [
   { label: "语义", value: "semantic", hint: "按画面内容匹配，并合并文件名、标签与备注的匹配结果" },
   { label: "关键词", value: "keyword", hint: "仅匹配文件名、标签与备注" },

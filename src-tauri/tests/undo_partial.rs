@@ -1,5 +1,3 @@
-// An undo that fails part way, through `dispatch` the way the frontend calls it.
-// Its own test binary, so it owns the global engine.
 use base64::Engine as _;
 use deja_lib::dispatch;
 use serde_json::{json, Value};
@@ -50,7 +48,6 @@ fn an_undo_that_fails_part_way_keeps_what_it_removed() {
 
   let free = import("海报", "可撤回.png");
   let locked = import("UI参考", "锁住.png");
-  // A folder the user locked after the import: its file cannot be removed.
   set_writable(&vault.join("UI参考"), false);
 
   let reply = dispatch("undo_import", &json!({ "relPaths": [free, locked] })).expect("a partial undo still answers");
@@ -67,7 +64,6 @@ fn an_undo_that_fails_part_way_keeps_what_it_removed() {
   let retried = dispatch("undo_import", &json!({ "relPaths": [locked] })).expect("retry once unlocked");
   assert_eq!((retried["removed"].clone(), retried["error"].clone()), (json!([locked]), Value::Null));
 
-  // Gone from disk already, as when Finder deleted it: the undo still converges.
   let vanished = import("海报", "已删除.png");
   std::fs::remove_file(vault.join(&vanished)).unwrap();
   let converged = dispatch("undo_import", &json!({ "relPaths": [vanished] })).expect("undo of a vanished file");

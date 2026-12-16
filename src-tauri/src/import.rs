@@ -1,6 +1,3 @@
-// Files dropped onto the window, usually images dragged straight out of a
-// browser. Every item arrives as a URL: a `data:` URL for bytes the page could
-// read itself, an http(s) URL for an image only the browser had a link to.
 use crate::{meta, Meta};
 use base64::Engine as _;
 use serde::Deserialize;
@@ -12,10 +9,8 @@ use std::process::{Command, Stdio};
 pub struct Item {
   #[serde(default)]
   pub url: String,
-  /// The file name the drag carried, when it carried one.
   #[serde(default)]
   pub name: Option<String>,
-  /// Where the image came from, kept in the sidecar as `source`.
   #[serde(default)]
   pub source: Option<String>,
   #[serde(default)]
@@ -24,8 +19,6 @@ pub struct Item {
   pub note: String,
 }
 
-/// The extension the bytes actually are. A browser link often ends in `.php`
-/// or nothing at all, and a `.jpg` may be a webp, so the name is not trusted.
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
   let at = |offset: usize, magic: &[u8]| bytes.get(offset..offset + magic.len()) == Some(magic);
   if at(0, b"\x89PNG\r\n\x1a\n") {
@@ -65,7 +58,6 @@ fn decode_data_url(url: &str) -> Result<Vec<u8>, String> {
     .map_err(|e| format!("data url is malformed: {e}"))
 }
 
-/// `curl` is on every Mac, which keeps an HTTP client out of the binary.
 pub fn download(url: &str, referer: Option<&str>) -> Result<Vec<u8>, String> {
   let mut cmd = Command::new("curl");
   cmd
@@ -101,8 +93,6 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
   }
 }
 
-/// The name's stem with the sniffed extension. Path separators and leading
-/// dots are stripped so a dropped name cannot leave the folder or hide itself.
 pub fn file_name(item: &Item, ext: &str) -> String {
   let from_url = || {
     let path = item.url.split(['?', '#']).next().unwrap_or("");
@@ -144,7 +134,6 @@ fn percent_decode(text: &str) -> String {
   String::from_utf8_lossy(&out).to_string()
 }
 
-/// `name.png`, then `name 2.png`, `name 3.png`, the way Finder numbers copies.
 pub fn unique(dir: &Path, name: &str) -> String {
   if !dir.join(name).exists() {
     return name.to_string();
@@ -156,8 +145,6 @@ pub fn unique(dir: &Path, name: &str) -> String {
     .expect("some number is free")
 }
 
-/// The folder `folder` names inside the vault. A path that climbs out, or
-/// passes through a hidden folder, is refused like one that does not exist.
 pub fn vault_dir(root: &Path, folder: &str) -> Result<PathBuf, String> {
   let dir = if folder.is_empty() { root.to_path_buf() } else { root.join(folder) };
   if folder.split('/').any(|part| part == ".." || part.starts_with('.')) || !dir.is_dir() {
@@ -166,7 +153,6 @@ pub fn vault_dir(root: &Path, folder: &str) -> Result<PathBuf, String> {
   Ok(dir)
 }
 
-/// `name` inside `folder`, as a vault relative path; "" is the vault root.
 pub fn rel_in(folder: &str, name: &str) -> String {
   if folder.is_empty() {
     name.to_string()
@@ -175,23 +161,16 @@ pub fn rel_in(folder: &str, name: &str) -> String {
   }
 }
 
-/// What an import wrote, and the last thing that went wrong along the way when
-/// something still landed: an item that did not, or a sidecar that could not
-/// be written for one that did.
 #[derive(Debug, PartialEq)]
 pub struct Landed {
   pub paths: Vec<String>,
   pub warning: Option<String>,
 }
 
-/// Fetches each item and writes it into `root/folder`.
 pub fn import_into(root: &Path, folder: &str, items: &[Item]) -> Result<Landed, String> {
   write_into(root, folder, items.iter().map(|item| fetch(&item.url).map(|bytes| (item, bytes))))
 }
 
-/// Writes each item's bytes into `root/folder`. Items are fetched lazily, one
-/// at a time. One bad item does not stop the rest; it fails the call only if
-/// nothing landed. A file on disk is always in `paths`, so it can be undone.
 pub fn write_into<'a>(
   root: &Path,
   folder: &str,
@@ -237,10 +216,6 @@ pub fn write_into<'a>(
   }
 }
 
-/// Removes files an import wrote, with their sidecars. The caller passes only
-/// paths it recorded from `import_into`, so nothing the user put there is touched.
-/// A file that cannot go does not stop the rest, and one already gone counts as
-/// removed, so a retry converges. Answers the removed paths and the last error.
 pub fn remove(root: &Path, rels: &[String]) -> (Vec<String>, Option<String>) {
   let mut removed = Vec::new();
   let mut error = None;
@@ -302,7 +277,6 @@ mod tests {
     let dir = std::env::temp_dir().join(format!("deja-import-sidecar-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    // A plain file where the metadata folder goes, so no sidecar can be written.
     std::fs::write(dir.join(".deja"), b"").unwrap();
     let png = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nrest");
     let mut drop = item(&format!("data:image/png;base64,{png}"), Some("图.png"));

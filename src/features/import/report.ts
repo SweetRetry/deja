@@ -2,7 +2,6 @@ import { toast } from "sonner";
 import { locate } from "@/features/browse/commands";
 import { undoImport, type ImportResult } from "./commands";
 
-/** One import's toast: loading, then its outcome in place, with locate and undo. */
 export function report(task: Promise<ImportResult>, count: number, folder: string | null) {
   if (folder === null) return;
   const id = toast.loading(`正在导入 ${Math.max(count, 1)} 项…`);
@@ -20,7 +19,6 @@ export function report(task: Promise<ImportResult>, count: number, folder: strin
         ? {
             label: "定位",
             onClick: (click) => {
-              // Locating keeps the toast, so undo is still one click away.
               click.preventDefault();
               locate(first);
             },

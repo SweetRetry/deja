@@ -1,13 +1,3 @@
-// Renders promo/promo.html frame by frame and pipes the frames into ffmpeg, so
-// the promo is as reproducible as the screenshots it is cut from.
-//
-//   npm run shots   # writes .shots/*.png from the real app
-//   npm run promo   # writes docs/promo.mp4
-//   npm run mg      # writes docs/mg.mp4 from promo/mg.html, which draws
-//                   # its own pictures and needs no shots
-//
-// The page's timeline is a pure function of t (window.__render), so frame 411
-// is the same picture on every machine and on every run.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { once } from "node:events";
@@ -18,13 +8,10 @@ const FPS = Number(process.env.PROMO_FPS ?? 30);
 const DPR = Number(process.env.PROMO_DPR ?? 2);
 const PAGE = resolve(process.env.PROMO_PAGE ?? "promo/promo.html");
 const OUT = process.env.PROMO_OUT ?? "docs/promo.mp4";
-/** The encode lands here first, so a stopped run leaves the last film intact. */
 const PART = OUT.replace(/\.mp4$/, ".part.mp4");
-/** A short loop of the three-column scene, for a README that cannot play video. */
 const LOOP = process.env.PROMO_LOOP ?? "docs/promo.gif";
 const LOOP_FROM = Number(process.env.PROMO_LOOP_FROM ?? 3.3);
 const LOOP_SECONDS = Number(process.env.PROMO_LOOP_SECONDS ?? 6.3);
-/** Optional score, loudness-normalized to -14 LUFS, the common target for social video. */
 const AUDIO = process.env.PROMO_AUDIO;
 
 const sources = process.env.PROMO_PAGE ? [] : [
@@ -113,7 +100,6 @@ if (code !== 0) {
 await browser.close();
 renameSync(PART, OUT);
 
-// The loop is cut from the encode, so it cannot drift from the film.
 const loop = spawnSync(
   "ffmpeg",
   [

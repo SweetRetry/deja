@@ -1,6 +1,3 @@
-// What the user decides about the app as a whole, as opposed to one vault. It
-// lives in its own file next to config.json so the recent-vault writer, which
-// rewrites that file wholesale, cannot clobber it.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -9,8 +6,6 @@ use std::sync::Mutex;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-  /// Off: nothing goes to Gemini and no vectors are owed; search matches names,
-  /// tags and notes.
   pub semantic: bool,
 }
 
@@ -38,7 +33,6 @@ pub fn get() -> Settings {
     .clone()
 }
 
-/// Returns the settings before and after, so the caller can act on what changed.
 pub fn save(args: &Value) -> Result<(Settings, Settings), String> {
   let next: Settings = serde_json::from_value(args.get("settings").cloned().unwrap_or_default())
     .map_err(|e| format!("settings are malformed: {e}"))?;

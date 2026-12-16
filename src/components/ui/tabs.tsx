@@ -5,7 +5,6 @@ function Tabs(props: TabsPrimitive.Root.Props) {
   return <TabsPrimitive.Root data-slot="tabs" {...props} />
 }
 
-/** Line tabs: an underline slides to the active tab along the list's bottom rule. */
 function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
   return (
     <TabsPrimitive.List

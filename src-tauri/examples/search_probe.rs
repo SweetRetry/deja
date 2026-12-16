@@ -1,8 +1,3 @@
-// Times one keyword search over a synthetic vault of N files, every file with
-// a vector and one in five with a note, then times on their own the note
-// sidecar read each search makes per file, and the per-file vector lookup it
-// used to make against the one batch query (Vectors::embedded) it makes now.
-// Run: cargo run --release --example search_probe -- [files] [scratch dir]
 use deja_lib::{color, dispatch, meta, vectors, Meta};
 use serde_json::json;
 use std::path::PathBuf;
@@ -59,7 +54,6 @@ fn main() {
   let lookups = time(5, || rels.iter().filter(|rel| store.has(rel)).count());
   let view = time(5, || dispatch("refresh", &json!({})).unwrap());
   let scan = time(5, || deja_lib::scan::walk_all(&root));
-  // One query for every path with a vector, the batch a search could make instead.
   let conn = rusqlite::Connection::open(cache.join("vectors.db")).unwrap();
   let batch = time(5, || {
     let mut statement =

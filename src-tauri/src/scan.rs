@@ -2,8 +2,6 @@ use crate::{IMAGE_EXTS, VIDEO_EXTS};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// What a media file is, by its extension. On the wire it is the name the
-/// frontend filters and labels by: "image" or "video" (src/lib/types.ts Kind).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -43,10 +41,6 @@ fn modified_ms(path: &Path) -> i64 {
     .unwrap_or(0)
 }
 
-/// Every image and video under `root`, whatever the vault's scope says, and
-/// every folder it went through below `root`, empty ones too, both sorted by
-/// relative path. Dot folders (`.git`, `.deja`) and the built-in list are
-/// never media.
 pub fn walk_all(root: &Path) -> (Vec<RawFile>, Vec<String>) {
   let mut files = Vec::new();
   let mut dirs = Vec::new();

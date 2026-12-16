@@ -17,7 +17,6 @@ function startLocate(): () => void {
   return () => void stop.then((unlisten) => unlisten());
 }
 
-/** Everything that runs on its own once the app is up. Idempotent across HMR. */
 export function startServices(): () => void {
   void loadSettings();
   void loadModel();

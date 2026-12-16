@@ -25,8 +25,10 @@
     "icons": "node scripts/make-icons.mjs",
     "hooks": "git config core.hooksPath .githooks || true",
     "prepare": "npm run hooks && npm run fixtures",
+    "check": "node scripts/check-repo.mjs",
+    "test:hooks": "sh .githooks/commit-msg.test.sh && sh .githooks/branch.test.sh",
     "test:unit": "node --test 'src/**/*.test.ts' scripts/extension-extract.test.mjs",
-    "verify": "tsc --noEmit && npm run test:unit && npm run test:rust"
+    "verify": "npm run check && npm run test:hooks && tsc --noEmit && npm run test:unit && npm run test:rust"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -70,7 +70,6 @@ chrome.runtime.onInstalled.addListener(async () => {
   try {
     await getClipInfo();
   } catch {
-    // Desktop app may not be running yet; connection is checked again on use.
   }
 });
 
@@ -79,14 +78,9 @@ chrome.runtime.onStartup.addListener(async () => {
   try {
     await getClipInfo();
   } catch {
-    // Desktop app may not be running yet.
   }
 });
 
-/**
- * Executed on-demand inside the clicked tab/frame only after the user picks
- * "保存到 Déjà". Zero persistent content scripts run while browsing.
- */
 async function inspectClickedMediaInPage(srcUrl) {
   const result = {
     currentSrc: srcUrl || "",
@@ -100,7 +94,6 @@ async function inspectClickedMediaInPage(srcUrl) {
     tweetIds: [],
   };
 
-  // Closest first: the post around the video, then its neighbours, then the page.
   function findTweetIds(el) {
     if (!/(^|\.)(x|twitter)\.com$/.test(window.location.hostname)) return [];
     const ids = new Set();
@@ -145,7 +138,6 @@ async function inspectClickedMediaInPage(srcUrl) {
     return nested?.href || null;
   }
 
-  // Larger files are left to the app, which downloads them by URL.
   async function readInline(url, init) {
     const limit = 32 * 1024 * 1024;
     const res = await fetch(url, init);
@@ -183,7 +175,6 @@ async function inspectClickedMediaInPage(srcUrl) {
     result.pinUrl = findPinUrl(el);
   }
 
-  // Inline data/blob URLs must be read inside the browser context.
   if (srcUrl && (srcUrl.startsWith("data:") || srcUrl.startsWith("blob:"))) {
     if (srcUrl.startsWith("data:")) {
       result.dataUrl = srcUrl;
@@ -191,29 +182,21 @@ async function inspectClickedMediaInPage(srcUrl) {
       try {
         result.dataUrl = await readInline(srcUrl);
       } catch {
-        // A streamed video's blob: URL is not a file and cannot be read.
       }
     }
   } else if (srcUrl && /^https?:\/\//i.test(srcUrl)) {
-    // Same-origin media may require the browser's session cookies.
     try {
       const parsed = new URL(srcUrl, window.location.href);
       if (parsed.origin === window.location.origin) {
         result.dataUrl = await readInline(parsed.href, { credentials: "include" });
       }
     } catch {
-      // Cross-origin or blocked; backend fetches with Referer instead.
     }
   }
 
   return result;
 }
 
-/**
- * Executed in the page's own world. A streamed player only exposes a blob: URL,
- * but React sites such as Pinterest keep the complete MP4 in the component data
- * around it. The poster's file name identifies this video among its neighbours.
- */
 function findStreamedVideoFiles(srcUrl) {
   const video = [...document.querySelectorAll("video")].find((el) => el.currentSrc === srcUrl || el.src === srcUrl);
   const assetId = video?.poster.split("/").pop().split(".")[0];
@@ -338,7 +321,6 @@ async function saveMedia(clickInfo, tab) {
         pageMeta = { ...pageMeta, ...results[0].result };
       }
     } catch {
-      // Restricted pages still fall back to clickInfo.srcUrl and clickInfo.pageUrl.
     }
   }
 

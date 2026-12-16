@@ -1,9 +1,4 @@
 #!/bin/sh
-#
-# Builds the release app and replaces the copy in /Applications with it, then
-# opens it. Quits a running copy first, since its binary is about to be swapped.
-#
-#   npm run install:app
 
 set -eu
 cd "$(dirname "$0")/.."

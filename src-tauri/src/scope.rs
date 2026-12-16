@@ -1,6 +1,3 @@
-// Which folders of one vault get indexed. It lives in the vault, in
-// `.deja/scope.json`, so it travels with the folder. Exclusion is by subtree,
-// so a folder that appears later is in scope until the user says otherwise.
 use crate::scan::RawFile;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -9,13 +6,11 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct Scope {
-  /// False until the user has picked once; the file existing is the record.
   #[serde(skip)]
   pub chosen: bool,
   pub excluded: Vec<String>,
 }
 
-/// One folder of the picker tree, with every image and video under it.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct FolderCount {
   pub path: String,
@@ -26,8 +21,6 @@ fn path(root: &Path) -> PathBuf {
   root.join(".deja").join("scope.json")
 }
 
-/// Trimmed, deduplicated, and only the outermost of nested paths. The root ("")
-/// cannot be excluded, so files at the top level are always in.
 pub fn normalize(paths: Vec<String>) -> Vec<String> {
   let trimmed: Vec<String> = paths.iter().map(|p| p.trim().trim_matches('/').to_string()).collect();
   let mut out: Vec<String> = Vec::new();
@@ -47,7 +40,6 @@ impl Scope {
   }
 }
 
-/// A missing or unreadable file means the user has not picked yet.
 pub fn read(root: &Path) -> Scope {
   std::fs::read_to_string(path(root))
     .ok()
@@ -56,7 +48,6 @@ pub fn read(root: &Path) -> Scope {
     .unwrap_or_default()
 }
 
-/// Temp file then rename, so a crash never leaves half a scope behind.
 pub fn write(root: &Path, excluded: Vec<String>) -> Result<Scope, String> {
   let scope = Scope { chosen: true, excluded: normalize(excluded) };
   let target = path(root);
@@ -68,8 +59,6 @@ pub fn write(root: &Path, excluded: Vec<String>) -> Result<Scope, String> {
   Ok(scope)
 }
 
-/// Every folder that holds media at any depth, the root ("") first, counted
-/// over all walked files whatever the scope says.
 pub fn tree(files: &[RawFile]) -> Vec<FolderCount> {
   let mut counts: BTreeMap<String, usize> = BTreeMap::from([(String::new(), 0)]);
   for file in files {

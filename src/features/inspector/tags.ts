@@ -5,8 +5,6 @@ let lastRanked: string[] = [];
 
 const NONE: string[] = [];
 
-/** Every tag in the vault, most used first. Memoized on the `byPath` identity,
- *  so a store selector can return it without a new array per update. */
 export function tagsByUse(byPath: Record<string, Entry> | undefined): string[] {
   if (!byPath) return NONE;
   if (byPath === lastSource) return lastRanked;

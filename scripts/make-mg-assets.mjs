@@ -1,12 +1,3 @@
-// Builds promo/.vault/ for promo/mg.html from a real Déjà vault: downscaled
-// pictures, their Markdown sources, and what gemini-embedding-2 makes of them.
-//
-//   GEMINI_API_KEY=… DEJA_VAULT=~/Documents/Deja\ Vault node scripts/make-mg-assets.mjs
-//
-// Scores use the app's own recipe (src-tauri/src/model.rs, search.rs): 768
-// dims, the retrieval query prefix, cosine mapped by (c - 0.51) / 0.16. The 2D
-// map is the first two principal components of the image vectors, so where a
-// picture sits in the film is where the model put it.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -14,14 +5,12 @@ import { extname, join, resolve } from "node:path";
 
 const VAULT = resolve(process.env.DEJA_VAULT ?? join(homedir(), "Documents/Deja Vault"));
 const OUT = resolve("promo/.vault");
-/** The searches the film types, in order. */
 const QUERIES = (process.env.MG_QUERIES ?? "红色的花,雨夜的赛车").split(",");
 const MODEL = "gemini-embedding-2";
 const DIM = 768;
 const KEY = process.env.GEMINI_API_KEY;
 if (!KEY) throw new Error("set GEMINI_API_KEY (https://aistudio.google.com/apikey)");
 
-// Personal photos and other products' screens stay out of a promo.
 const SKIP = [/^life\//, /^website\/HU-iLOebgAAoIUd\.jpg$/, /^website\/image( 2)?\.png$/];
 const PICTURE = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
@@ -50,8 +39,6 @@ const items = pictures.map((rel, index) => {
 });
 console.log(`${items.length} pictures from ${VAULT}`);
 
-// ---------- the model ----------
-
 async function embed(parts) {
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:batchEmbedContents`, {
     method: "POST",
@@ -78,9 +65,6 @@ for (const [qi, q] of QUERIES.entries()) {
   for (const r of ranked.slice(0, 8)) console.log(`  ${percent(r.c).toString().padStart(3)}%  ${r.c.toFixed(3)}  ${r.rel}`);
 }
 
-// ---------- the map ----------
-
-/** Top two principal components by power iteration with deflation. */
 function project(rows) {
   const mean = rows[0].map((_, j) => rows.reduce((s, r) => s + r[j], 0) / rows.length);
   const centered = rows.map((r) => r.map((x, j) => x - mean[j]));

@@ -1,7 +1,3 @@
-// The prints on the welcome table: works from the author's archive at
-// aquavo.cn, rebuilt with `node scripts/make-prints.mjs`. Each caption is what
-// Déjà would write down about the picture, condensed from the archive's own
-// description. Listed in stacking order, last on top.
 import moonlitReedfield from "./prints/moonlit-reedfield.jpg";
 import refraction from "./prints/refraction.jpg";
 import rootless from "./prints/rootless.jpg";
@@ -14,7 +10,6 @@ import type { Spot } from "./table";
 export type Print = Spot & {
   src: string;
   caption: string;
-  /** Width over height. */
   ratio: number;
 };
 

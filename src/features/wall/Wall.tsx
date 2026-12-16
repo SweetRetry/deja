@@ -17,7 +17,6 @@ import { useViewport } from "./use-viewport";
 const OVERSCAN = 600;
 const NO_NOTES = new Map<string, string>();
 
-/** Changes whenever the result set means something new; the wall returns to the top. */
 const scrollKeyOf = (s: Session) => {
   const { query, filter, sort, ranking, lens } = s.browse;
   return JSON.stringify([query.trim(), filter, sort, ranking, lens?.kind ?? null, lens?.kind === "similar" ? lens.source : null]);
@@ -25,7 +24,6 @@ const scrollKeyOf = (s: Session) => {
 
 const groupsOf = (s: Session) => (s.browse.lens?.kind === "duplicates" ? s.browse.copies : null);
 
-/** Under each copy: whether it is the one to keep, and its size to judge by. */
 function copyNotes(groups: DuplicateGroup[] | null, byPath: Record<string, Entry> | undefined) {
   if (!groups || !byPath) return NO_NOTES;
   const notes = new Map<string, string>();
@@ -39,7 +37,6 @@ function copyNotes(groups: DuplicateGroup[] | null, byPath: Record<string, Entry
   return notes;
 }
 
-/** First load: tiles in the wall's own shape, never a spinner. */
 function WallSkeleton({ cell }: { cell: number }) {
   return (
     <div
@@ -76,7 +73,6 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
   const { viewport, attach, box, scrollTop } = useViewport();
   const width = Math.max(0, box.width - 2 * WALL_PAD.x);
   const cards = useFolderCards();
-  // The tiles start under the folder cards; their own coordinates begin at 0.
   const [shelf, setShelf] = useState(0);
   const measureShelf = useCallback((node: HTMLDivElement) => {
     const observer = new ResizeObserver(() => setShelf(node.offsetHeight));
@@ -87,7 +83,6 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
   useEffect(() => {
     viewport.current?.scrollTo({ top: 0 });
   }, [viewport, scrollKey]);
-  // The viewer owns its keys while open; Esc leaves a lens only once nothing is picked.
   useHotkey("mod+a", pickAll, { enabled: !viewing && entries.length > 1 });
   useHotkey("escape", clearPicked, { enabled: !viewing && pickedPaths.length > 0 });
 
@@ -106,8 +101,6 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-    // Tab can put focus on a tile other than the selected one; keys act from
-    // the tile that shows the focus ring.
     const focused = event.target instanceof HTMLElement ? event.target.dataset.relPath : undefined;
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
@@ -125,9 +118,6 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
   const bottom = scrollTop - shelf + box.height + OVERSCAN;
   return (
     <TileMenu className={cn("flex min-h-0 flex-1 flex-col transition-opacity", pending && "opacity-60")}>
-      {/* The scroll box is mounted before the files are, so the wall is measured
-          at its final width: the first tiles land at their final size instead of
-          being laid out once at zero width and resized on the next frame. */}
       <div
         ref={attach}
         className="min-h-0 flex-1 overflow-y-auto pb-4"
@@ -145,12 +135,8 @@ export function Wall({ empty }: { empty: React.ReactNode }) {
             <div className="flex min-h-full flex-col">{empty}</div>
           )
         ) : (
-          // Keys belong to the tiles, not to the scroll box: the empty state's
-          // path field sits in the same box and keeps its own Enter.
           <div style={{ height, position: "relative" }} onKeyDown={onKeyDown}>
             {placed
-              // The selected tile always renders: it holds the keyboard focus and
-              // the picture the viewer grows from, even when scrolled away.
               .filter(
                 (tile) =>
                   (tile.y + tile.height + CAPTION_HEIGHT > top && tile.y < bottom) || tile.entry.relPath === selected,

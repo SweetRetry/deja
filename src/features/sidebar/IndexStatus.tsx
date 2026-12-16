@@ -35,12 +35,8 @@ const INK: Record<Tone, string> = {
   success: "text-success",
 };
 
-/** How long "索引已完成" stays before the footer clears. Finished is not news;
- *  the capsule stays only while there is work to watch or a problem to fix. */
 const DONE_LINGER_MS = 3000;
 
-/** The status part of the footer line: a capsule that fills as the index
- *  is built, says it finished, then leaves; nothing while no folder is being worked on. */
 export function IndexStatus() {
   const status = useStatus();
   const done = status?.tone === "success";
@@ -99,7 +95,6 @@ function StatusLine({ status }: { status: NonNullable<ReturnType<typeof useStatu
       )}
     </>
   );
-  // What only the user can fix makes the capsule a button that asks for the key.
   const label = status.askKey ? (
     <button type="button" data-testid="index-status" onClick={askForKey} className={capsule}>
       {content}

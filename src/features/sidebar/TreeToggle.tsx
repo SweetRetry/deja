@@ -2,9 +2,6 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { INDENT, type FolderRow } from "./folder-tree";
 
-/** The chevron that opens or shuts a folder row, in the gutter left of it.
- *  It goes after the row in the DOM, so Tab reaches the row first. The caller
- *  gives the colours and the top offset, which follow its row's surface. */
 export function TreeToggle({ row, onToggle, className }: { row: FolderRow; onToggle: () => void; className: string }) {
   return (
     <button

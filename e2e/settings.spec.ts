@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openFolder } from "./helpers";
 
-// Relative to baseURL: vite proxies /api to the e2e backend.
 const API = "/api";
-/** What e2e:api starts with: no Gemini calls, so the suite runs offline. */
 const DEFAULTS = { semantic: false };
 
 async function openVault(page: Page) {
@@ -16,7 +14,6 @@ async function openSettings(page: Page) {
   await expect(page.getByTestId("settings")).toBeVisible();
 }
 
-// settings.json is shared by every test against this backend; leave it as found.
 test.afterEach(async ({ request }) => {
   await request.post(`${API}/save_settings`, { data: { settings: DEFAULTS } });
 });
@@ -43,4 +40,3 @@ test("没有 API key 时弹出填写窗口，选暂不使用就关掉语义搜�
   const body = (await res.json()) as { data: { semantic: boolean } };
   expect(body.data.semantic).toBe(false);
 });
-

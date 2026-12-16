@@ -1,15 +1,11 @@
-// The cards a folder page shows for its subfolders, each with the pictures
-// that peek out of it. Pure and alias-free so `node --test` runs it as is.
 import type { Entry } from "../../lib/types.ts";
 
 export type FolderCard = { rel: string; name: string; count: number; covers: Entry[] };
 
 const COVERS = 2;
 
-/** Best first: the user's rating, then the newest, so a folder shows what was kept last. */
 const byPick = (a: Entry, b: Entry) => b.rating - a.rating || b.modified - a.modified;
 
-/** The direct subfolders of `parent` among `folders`, in their listed order. */
 export function folderCards(folders: string[], counts: Record<string, number>, entries: Entry[], parent: string): FolderCard[] {
   const prefix = parent ? `${parent}/` : "";
   const children = folders.filter((rel) => rel !== "" && rel.startsWith(prefix) && !rel.slice(prefix.length).includes("/"));

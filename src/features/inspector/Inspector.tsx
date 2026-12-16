@@ -29,7 +29,6 @@ export function Inspector() {
         <Preview entry={entry} />
         <Palette entry={entry} />
         <Properties entry={entry} />
-        {/* Drafts belong to one file: a new selection starts them fresh. */}
         <Fragment key={entry.relPath}>
           <TagField relPath={entry.relPath} />
           <NoteField relPath={entry.relPath} />

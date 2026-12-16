@@ -1,6 +1,5 @@
 import type { Filter, Ranking, Sort } from "../../lib/types.ts";
 
-/** Everything a search depends on. */
 export type SearchInputs = {
   root: string | null;
   query: string;
@@ -12,9 +11,6 @@ export type SearchInputs = {
   revision: number;
 };
 
-/** quiet: the files or the model changed, or a folder just opened. typed: the
- *  user changed a query, filter, sort or ranking. navigated: only the folder
- *  changed, as when picking one in the sidebar. */
 export type SearchIntent = "quiet" | "typed" | "navigated";
 
 export function classify(previous: SearchInputs | null, next: SearchInputs): SearchIntent {

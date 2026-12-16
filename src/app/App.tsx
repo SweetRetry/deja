@@ -16,12 +16,8 @@ import { InspectorPane } from "./InspectorPane";
 
 const SIDEBAR_WIDTH = { "--sidebar-width": "13.5rem" } as React.CSSProperties;
 
-/** Three columns: folders, the wall, the inspector. Each feature reads the
- *  session itself, so this file is layout only. */
 export function App() {
   const theme = usePreferences((p) => p.theme);
-  // With no folder open the sidebar has nothing to list: it steps aside for the
-  // welcome table and returns, as the person left it, once a folder opens.
   const welcome = useWelcome();
   const [sidebar, setSidebar] = useState(true);
   useFileHotkeys();
@@ -37,7 +33,6 @@ export function App() {
         <div className="relative isolate flex min-w-0 flex-1 flex-col" data-testid="center">
           {welcome ? null : (
             <>
-              {/* Chrome the wall scrolls under: blur, not a line. */}
               <div className="absolute inset-x-0 top-0 z-20 bg-background/85 backdrop-blur">
                 <Toolbar leading={<CollapsedTrigger />} />
               </div>

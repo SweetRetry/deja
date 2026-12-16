@@ -1,8 +1,6 @@
 import { motion } from "motion/react"
 import { cn } from "@/lib/utils"
 
-/** A check that draws itself along its stroke when it turns on, so a
- *  confirmation lands where the action happened. */
 function DrawnCheck({ shown = true, className }: { shown?: boolean; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className={cn("size-4 shrink-0", className)}>
