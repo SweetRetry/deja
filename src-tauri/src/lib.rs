@@ -590,7 +590,10 @@ fn landed(root: &Path, landed: import::Landed) -> Result<Value, String> {
 }
 
 /// Takes back an import. Paths it did not write are refused, so the UI cannot
-/// be used to delete the user's own files.
+/// be used to delete the user's own files. A file that cannot be removed does
+/// not stop the rest, and stays undoable; the reply names what was removed, the
+/// last error and the rescanned view. Only an undo where nothing was removed
+/// and something failed is an error.
 fn undo_import(args: &Value) -> Result<Value, String> {
   let rels = rel_paths(args)?;
   let root = vault_root()?;
@@ -598,12 +601,16 @@ fn undo_import(args: &Value) -> Result<Value, String> {
   if let Some(rel) = rels.iter().find(|rel| !imported.contains(&root.join(rel))) {
     return Err(format!("{rel} was not imported here"));
   }
-  import::remove(&root, &rels)?;
-  for rel in &rels {
+  let (removed, error) = import::remove(&root, &rels);
+  for rel in &removed {
     imported.remove(&root.join(rel));
   }
   drop(imported);
-  Ok(json!({ "view": refresh()? }))
+  let view = refresh()?;
+  if let (true, Some(error)) = (removed.is_empty(), &error) {
+    return Err(error.clone());
+  }
+  Ok(json!({ "removed": removed, "error": error, "view": view }))
 }
 
 fn entry(args: &Value) -> Result<Value, String> {

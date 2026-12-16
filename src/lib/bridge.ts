@@ -57,7 +57,8 @@ export const api = {
   clipboardImage: () => call<{ change: number | null }>("clipboard_image"),
   clipboardPreview: () => call<ClipboardPreview>("clipboard_preview"),
   importClipboard: (folder: string) => call<ImportResponse>("import_clipboard", { folder }),
-  undoImport: (relPaths: string[]) => call<{ view: VaultView }>("undo_import", { relPaths }),
+  undoImport: (relPaths: string[]) =>
+    call<{ removed: string[]; error: string | null; view: VaultView }>("undo_import", { relPaths }),
   setScope: (excluded: string[]) => call<VaultView>("set_scope", { excluded }),
   takeDirty: () => call<{ dirty: boolean }>("take_dirty"),
   settings: () => call<AppSettings>("settings"),

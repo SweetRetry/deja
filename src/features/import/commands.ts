@@ -31,7 +31,9 @@ export const importClipboard = () => land(() => api.importClipboard(session().br
 /** Resolves to a worded error, or null once the files are gone. */
 export async function undoImport(relPaths: string[]): Promise<string | null> {
   try {
-    dispatch({ type: "RESCANNED", view: (await api.undoImport(relPaths)).view });
+    const { removed, error, view } = await api.undoImport(relPaths);
+    dispatch({ type: "RESCANNED", view });
+    if (error) return `已撤回 ${removed.length} 项，其余没能撤回：${humanError(error)}`;
     return null;
   } catch (problem) {
     return humanError(problem);

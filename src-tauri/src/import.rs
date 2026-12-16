@@ -239,12 +239,25 @@ pub fn write_into<'a>(
 
 /// Removes files an import wrote, with their sidecars. The caller passes only
 /// paths it recorded from `import_into`, so nothing the user put there is touched.
-pub fn remove(root: &Path, rels: &[String]) -> Result<(), String> {
+/// A file that cannot go does not stop the rest, and one already gone counts as
+/// removed, so a retry converges. Answers the removed paths and the last error.
+pub fn remove(root: &Path, rels: &[String]) -> (Vec<String>, Option<String>) {
+  let mut removed = Vec::new();
+  let mut error = None;
   for rel in rels {
-    std::fs::remove_file(root.join(rel)).map_err(|e| format!("undo failed: {e}"))?;
-    meta::write(root, rel, &Meta::default())?;
+    match std::fs::remove_file(root.join(rel)) {
+      Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+        error = Some(format!("undo failed: {e}"));
+        continue;
+      }
+      _ => {}
+    }
+    if let Err(e) = meta::write(root, rel, &Meta::default()) {
+      error = Some(e);
+    }
+    removed.push(rel.clone());
   }
-  Ok(())
+  (removed, error)
 }
 
 #[cfg(test)]
@@ -319,9 +332,9 @@ mod tests {
     assert_eq!(meta::read(&dir, "参考/图.png").source.as_deref(), Some("https://example.com/pic"));
     assert!(import_into(&dir, "../x", &[item(&url, None)]).is_err());
 
-    remove(&dir, &second).unwrap();
+    assert_eq!(remove(&dir, &second), (second.clone(), None));
     assert!(!dir.join("参考/图 2.png").exists());
-    remove(&dir, &["参考/图.png".to_string()]).unwrap();
+    assert_eq!(remove(&dir, &["参考/图.png".to_string()]), (vec!["参考/图.png".to_string()], None));
     assert!(!meta::meta_path(&dir, "参考/图.png").exists(), "the sidecar goes with the file");
 
     let html = base64::engine::general_purpose::STANDARD.encode(b"<html>");
