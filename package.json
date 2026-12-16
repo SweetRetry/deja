@@ -24,7 +24,7 @@
     "mg": "node scripts/make-mg-music.mjs && PROMO_AUDIO=.cache/mg-music.wav PROMO_PAGE=promo/mg.html PROMO_OUT=docs/mg.mp4 PROMO_LOOP=docs/mg.gif PROMO_LOOP_FROM=10.4 PROMO_LOOP_SECONDS=6 node scripts/make-promo.mjs",
     "icons": "node scripts/make-icons.mjs",
     "hooks": "git config core.hooksPath .githooks || true",
-    "prepare": "npm run hooks",
+    "prepare": "npm run hooks && npm run fixtures",
     "test:unit": "node --test 'src/**/*.test.ts' scripts/extension-extract.test.mjs"
   },
   "dependencies": {

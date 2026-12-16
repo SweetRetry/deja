@@ -1,26 +1,17 @@
-// Builds the demo vault from real photographs and writes the contract file that
-// both the Rust scanner test and the e2e run read.
-//
-//   DEJA_FIXTURES_SOURCE=/path/to/12-photos node scripts/make-fixtures.mjs
-//
-// The photos are not in the repo: point DEJA_FIXTURES_SOURCE at a folder
-// holding them as NN-*.jpg (01-*.jpg through 11-*.jpg).
+// Builds the fixture vault from the synthetic pictures in fixtures/images and
+// writes the contract file that both the Rust scanner test and the e2e run
+// read. `pnpm install` runs it through prepare, so a fresh clone can test.
 import {
   copyFileSync,
   mkdirSync,
   readFileSync,
-  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-const SOURCE = process.env.DEJA_FIXTURES_SOURCE;
-if (!SOURCE) {
-  console.error("set DEJA_FIXTURES_SOURCE to the folder holding 01-*.jpg through 11-*.jpg");
-  process.exit(1);
-}
+const SOURCE = "fixtures/images";
 const ROOT = "public/vault";
 
 const meta = {
@@ -58,13 +49,7 @@ const images = [
   ["乱码名-A7f3.jpg", "11"],
 ];
 
-const sources = readdirSync(SOURCE).filter((name) => name.endsWith(".jpg"));
-
-function sourcePath(prefix) {
-  const name = sources.find((entry) => entry.startsWith(`${prefix}-`));
-  if (!name) throw new Error(`no source photograph for prefix ${prefix}`);
-  return join(SOURCE, name);
-}
+const sourcePath = (prefix) => join(SOURCE, `${prefix}.jpg`);
 
 /** Enough JPEG/PNG header reading to fill width and height into the contract. */
 function imageSize(path) {
@@ -151,4 +136,4 @@ writeFileSync(
 );
 
 const bytes = entries.reduce((total, entry) => total + entry.sizeBytes, 0);
-console.log(`wrote ${entries.length} real photos (${Math.round(bytes / 1024)} KB) to ${ROOT}, ${folders.length} folders`);
+console.log(`wrote ${entries.length} pictures (${Math.round(bytes / 1024)} KB) to ${ROOT}, ${folders.length} folders`);

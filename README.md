@@ -136,7 +136,7 @@ npm run dev                 # 127.0.0.1:5173
 | `npm run test:unit` | 前端纯函数单测（`node --test`） |
 | `npm run test:rust` | Rust 后端单测 |
 | `npm run e2e` | 编译 `deja-e2e` 后台，用 Playwright 驱动真实后端跑端到端 |
-| `npm run fixtures` | 从 `DEJA_FIXTURES_SOURCE` 生成测试素材库 `public/vault` |
+| `npm run fixtures` | 从 `fixtures/images` 的合成图生成测试素材库 `public/vault`，安装依赖时自动运行 |
 | `npm run demo` | 从 `DEJA_DEMO_SOURCE` 生成演示素材库 `demo/素材库` |
 | `npm run shots` | 在演示库上截 README 用的图，写到 `.shots/`。搜索那张要 `GEMINI_API_KEY` |
 | `npm run readme` | 把 `.shots/` 的截图压成 `docs/screenshots/*.jpg` |
